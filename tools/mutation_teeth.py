@@ -895,6 +895,12 @@ MUTATIONS = [
      "\tif (!region_size)\r\n\t{",
      "\tif (0)\r\n\t{",
      ["menu"]),
+
+    ("the recent row alloc's index rides the command slot again (round 154)",
+     "src/viv_recent.c",
+     "_viv_menu_row_alloc(_VIV_MENU_POOL_RECENT,_VIV_MENU_DRAW_RECENT,i,0,i);",
+     "_viv_menu_row_alloc(_VIV_MENU_POOL_RECENT,_VIV_MENU_DRAW_RECENT,i,0,0);",
+     ["menu"]),
 ]
 
 def run_suite(key):

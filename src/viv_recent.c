@@ -228,7 +228,7 @@ HMENU _viv_create_recent_menu(void)
 			{
 				void *row;
 				
-				row = _viv_menu_row_alloc(_VIV_MENU_POOL_RECENT,_VIV_MENU_DRAW_RECENT,i,0,0);
+				row = _viv_menu_row_alloc(_VIV_MENU_POOL_RECENT,_VIV_MENU_DRAW_RECENT,i,0,i);
 				
 				if (row)
 				{

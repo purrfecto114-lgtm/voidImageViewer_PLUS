@@ -1,4 +1,34 @@
-﻿Stable: Version 1.1.18 (the touch and hardware arc)
+﻿Pre-release: Version 1.1.19-rc.1 (the recent-files menu round)
+
+        the recent-files menu round. the field's report was a
+        menu that lies: the recent-files submenu showed the
+        same filename on every row - the newest file's name,
+        count times over - while the rows still opened the
+        files they actually owned.
+
+        the root is the gui remake's owner-draw row pool. the
+        menu rows carry their label in a draw struct, and the
+        recent painter reads the row's recent_index slot: the
+        row's own position in the mru array, both the &n
+        prefix and the name ride it. the builder handed that
+        slot a zero for every row - the row's index landed in
+        the command_index slot, which the recent painter never
+        reads - so the pool filled with rows that all point at
+        config_recent_files[0]. the command ids stayed honest,
+        append_menu rode the loop index directly, and that is
+        why every click still opened the file the row owned:
+        the wiring was right, the display was wrong, and the
+        list only lied about what it showed.
+
+        the fix is the one argument: the builder passes the
+        row's own index as the recent_index, so every row
+        draws its own name and its own number again. the menu
+        structure suite pins the builder's call, the painter's
+        slot and the single recent call site, the mutation
+        table grows the tooth for the regression, and the
+        version pins sweep to build 130.
+
+Stable: Version 1.1.18 (the touch and hardware arc)
 
         the arc takes its stable. eleven candidates, and the
         field drove every one of them. the touch hand-off and
