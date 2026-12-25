@@ -572,8 +572,11 @@ renderer=0
     } else {
         Write-Host "viv_status_trace.log not found in $temp"
     }
-    # From the first toolbar item, wrap left to Fullscreen and then Rotate.
+    # From the first toolbar item, wrap left past Fullscreen and the flip
+    # pair to Rotate (the round-155 flip faces widened the walk by two).
     Send-Msg $toolbar 7 0 0
+    Send-Msg $toolbar 0x100 0x25 0
+    Send-Msg $toolbar 0x100 0x25 0
     Send-Msg $toolbar 0x100 0x25 0
     Send-Msg $toolbar 0x100 0x25 0
     $rotation = [Diagnostics.Stopwatch]::StartNew()
