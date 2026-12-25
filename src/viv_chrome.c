@@ -29,6 +29,7 @@
 #include "viv_chrome.h"
 #include "viv_dark.h"
 #include "viv_menubar.h"
+#include "viv_queue.h"
 #include "viv_render.h"
 #include "viv_view.h"
 #include "viv_rotation.h"
@@ -45,6 +46,12 @@ void _viv_paint_kill(void);
 void _viv_toggle_fullscreen(void);
 HFONT _viv_menu_font(void);
 void _viv_menu_font_drop(void);
+static HWND _viv_pixel_chip_hwnd;
+static BYTE _viv_pixel_chip_tracking;
+static void _viv_status_tooltip_apply_colors(void);
+// the status bar's xx/xx pane index: set by the layout walk, read by the
+// badge click long before the pane globals' home further down the file.
+static int _viv_status_index_pane;
 void _viv_apply_dark_mode(int repaint);
 int _viv_is_window_maximized(HWND hwnd);
 void _viv_update_ontop(void);
@@ -81,8 +88,6 @@ static LRESULT CALLBACK _viv_status_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM
 
 			RECT rect;
 
-			
-
 				// the comctl status class paints its own face from the light
 
 				// palette even under the dark theme class (the field report: the
@@ -95,25 +100,17 @@ static LRESULT CALLBACK _viv_status_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM
 
 				GetClientRect(hwnd,&rect);
 
-				
-
 				FillRect((HDC)wParam,&rect,viv_theme_brush(VIV_TK_CHROME));
-
-				
 
 				return 1;
 
 		}
-
-		
 
 		case WM_PAINT:
 
 		{
 
 			LRESULT result;
-
-			
 
 			// the control paints the panes, the sunken top edge and the
 
@@ -124,8 +121,6 @@ static LRESULT CALLBACK _viv_status_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM
 			// the native pass, so the bottom band reads as one dark chrome.
 
 			result = CallWindowProc(_viv_old_status_proc,hwnd,msg,wParam,lParam);
-
-			
 
 			if (_viv_status_hwnd)
 
@@ -139,11 +134,7 @@ static LRESULT CALLBACK _viv_status_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM
 
 				int wide;
 
-				
-
 				hdc = GetDC(hwnd);
-
-				
 
 				if (hdc)
 
@@ -152,8 +143,6 @@ static LRESULT CALLBACK _viv_status_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM
 					GetClientRect(hwnd,&client_rect);
 
 					wide = client_rect.right - client_rect.left;
-
-					
 
 					// one physical-pixel hairline; erase the native highlight
 
@@ -169,15 +158,11 @@ static LRESULT CALLBACK _viv_status_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM
 
 					FillRect(hdc,&rect,_viv_dark_chrome_brush(1));
 
-					
-
 					rect.top = 1;
 
 					rect.bottom = 2;
 
 					FillRect(hdc,&rect,viv_theme_brush(VIV_TK_CHROME));
-
-					
 
 					// the size grip: the native one paints light dots. repaint
 
@@ -207,13 +192,9 @@ static LRESULT CALLBACK _viv_status_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM
 
 						int dot_y;
 
-						
-
 						grip_wide = os_GetSystemMetricsForDpi(SM_CXVSCROLL,os_logical_wide);
 
 						grip_high = os_GetSystemMetricsForDpi(SM_CYVSCROLL,os_logical_high);
-
-						
 
 						if ((grip_wide > 0) && (grip_high > 0) && (grip_wide < wide) && (grip_high < (client_rect.bottom - client_rect.top)))
 
@@ -227,15 +208,9 @@ static LRESULT CALLBACK _viv_status_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM
 
 							grip_rect.bottom = client_rect.bottom;
 
-							
-
 							FillRect(hdc,&grip_rect,viv_theme_brush(VIV_TK_CHROME));
 
-							
-
 							step = (grip_wide < grip_high) ? (grip_wide / 6) : (grip_high / 6);
-
-							
 
 							if (step < 2)
 
@@ -244,8 +219,6 @@ static LRESULT CALLBACK _viv_status_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM
 								step = 2;
 
 							}
-
-							
 
 							// the classic triangle of dots anchored at the corner.
 
@@ -267,25 +240,17 @@ static LRESULT CALLBACK _viv_status_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM
 
 					}
 
-					
-
 					ReleaseDC(hwnd,hdc);
 
 				}
 
 			}
 
-			
-
 			return result;
 
 		}
 
-		
-
 		case WM_DRAWITEM:
-
-		
 
 			// the owner drawn panes (defensive route: see _viv_status_draw_item).
 
@@ -297,11 +262,7 @@ static LRESULT CALLBACK _viv_status_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM
 
 			}
 
-		
-
 			break;
-
-		
 
 		case WM_CTLCOLOREDIT:
 
@@ -363,7 +324,18 @@ static LRESULT CALLBACK _viv_status_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM
 				ReleaseCapture();
 				if (string_compare(pressed_file,_viv_slot_current.fd.cFileName) == 0 &&
 					_viv_status_file_command_at(point) == command)
-					SendMessage(_viv_hwnd,WM_COMMAND,MAKEWPARAM(command,0),0);
+				{
+					if (command == VIV_ID_VIEW_QUEUE && _viv_status_index_pane >= 0)
+					{
+						RECT idx_rc;
+						if (SendMessage(_viv_status_hwnd,SB_GETRECT,_viv_status_index_pane,(LPARAM)&idx_rc))
+							_viv_queue_toggle_at(_viv_status_hwnd,&idx_rc);
+						else
+							_viv_queue_toggle();
+					}
+					else
+						SendMessage(_viv_hwnd,WM_COMMAND,MAKEWPARAM(command,0),0);
+				}
 				return 0;
 			}
 			break;
@@ -425,16 +397,11 @@ static LRESULT CALLBACK _viv_status_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM
 			
 			break;
 
-
 	}
-
-	
 
 	return CallWindowProc(_viv_old_status_proc,hwnd,msg,wParam,lParam);
 
 }
-
-
 
 static LRESULT CALLBACK _viv_fullscreen_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lParam);
 void _viv_status_set_temp_text(wchar_t *text);
@@ -446,7 +413,6 @@ void _viv_hide_cursor(void);
 int _viv_should_show_cursor(void);
 void _viv_update_show_cursor(void);
 void _viv_start_hide_cursor_timer(void);
-
 
 static RECT _viv_fullscreen_rect;
 static int _viv_fullscreen_zoom_offset = 0;
@@ -988,6 +954,7 @@ debug_printf("toggle fullscreen %d\n",!_viv_is_fullscreen);
 		
 		_viv_status_show(config_show_status);
 		_viv_controls_show(config_show_controls);
+		_viv_queue_hide();
 		_viv_zoomui_update();
 		
 		SetWindowLong(_viv_hwnd,GWL_STYLE,style);
@@ -1056,6 +1023,7 @@ debug_printf("toggle fullscreen %d\n",!_viv_is_fullscreen);
 		_viv_menubar_show(0);
 		_viv_status_show(0);
 		_viv_controls_show(0);
+		_viv_queue_hide();
 		_viv_zoomui_update();
 
 		SetWindowPos(_viv_hwnd,HWND_TOP,monitor_rect.left,monitor_rect.top,monitor_rect.right - monitor_rect.left,monitor_rect.bottom - monitor_rect.top,SWP_FRAMECHANGED|SWP_NOACTIVATE|SWP_NOCOPYBITS);
@@ -1390,13 +1358,15 @@ void _viv_apply_dark_mode(int repaint)
 			os_light_window_theme(_viv_status_hwnd);
 		}
 		
+		_viv_status_tooltip_apply_colors();
+
 		InvalidateRect(_viv_status_hwnd,0,FALSE);
 	}
-	
 	
 	// the strip repaints through its own latch (the metrics are theme
 	// independent, so a flip never re-measures).
 	_viv_toolbar_set_dark(dark);
+	_viv_queue_theme_changed();
 	
 	// the remade menu bar repaints on the flip: its layout is theme
 	// independent, so no re-measure and no owner draw toggling.
@@ -1416,6 +1386,10 @@ void _viv_apply_dark_mode(int repaint)
 	
 	zoomui_set_dark(dark);
 	
+	if ((_viv_pixel_chip_hwnd) && (_viv_pixel_chip_tracking))
+	{
+		InvalidateRect(_viv_pixel_chip_hwnd,0,FALSE);
+	}
 	
 	// every flip repaints the whole window: the per-control
 	// InvalidateRect calls above cover their own windows, but a flip
@@ -1758,6 +1732,7 @@ enum
 
 static int _viv_status_roles[_VIV_STATUS_PART_MAX];
 static int _viv_status_file_pane = -1;
+static int _viv_status_index_pane = -1;
 
 static int _viv_status_info_width(void)
 {
@@ -1785,14 +1760,29 @@ int _viv_status_file_command_at(POINT point)
 	_viv_status_file_rects(rects);
 	if (PtInRect(&rects[_VIV_STATUS_INFO_TOOL],point)) return VIV_ID_FILE_PROPERTIES;
 	if (PtInRect(&rects[_VIV_STATUS_LINK_TOOL],point)) return VIV_ID_FILE_OPEN_FILE_LOCATION;
+	if (_viv_status_index_pane >= 0 && _viv_status_hwnd)
+	{
+		RECT idx_rc;
+		if (SendMessage(_viv_status_hwnd,SB_GETRECT,_viv_status_index_pane,(LPARAM)&idx_rc) && PtInRect(&idx_rc,point))
+			return VIV_ID_VIEW_QUEUE;
+	}
 	return 0;
+}
+
+static void _viv_status_tooltip_apply_colors(void)
+{
+	if (_viv_status_tooltip_hwnd)
+	{
+		int dark = _viv_is_dark();
+		SendMessage(_viv_status_tooltip_hwnd,TTM_SETTIPBKCOLOR,dark ? viv_theme_color(VIV_TK_FACE) : GetSysColor(COLOR_INFOBK),0);
+		SendMessage(_viv_status_tooltip_hwnd,TTM_SETTIPTEXTCOLOR,dark ? viv_theme_color(VIV_TK_TEXT) : GetSysColor(COLOR_INFOTEXT),0);
+	}
 }
 
 static void _viv_status_tooltip_sync(void)
 {
 	RECT rects[_VIV_STATUS_TOOL_COUNT];
 	int i;
-	int dark;
 
 	if (!_viv_status_tooltip_hwnd)
 	{
@@ -1812,9 +1802,7 @@ static void _viv_status_tooltip_sync(void)
 		}
 	}
 
-	dark = _viv_is_dark();
-	SendMessage(_viv_status_tooltip_hwnd,TTM_SETTIPBKCOLOR,dark ? viv_theme_color(VIV_TK_FACE) : GetSysColor(COLOR_INFOBK),0);
-	SendMessage(_viv_status_tooltip_hwnd,TTM_SETTIPTEXTCOLOR,dark ? viv_theme_color(VIV_TK_TEXT) : GetSysColor(COLOR_INFOTEXT),0);
+	_viv_status_tooltip_apply_colors();
 	SendMessage(_viv_status_tooltip_hwnd,TTM_SETMAXTIPWIDTH,0,VIV_UI_SCALE(480,os_logical_wide,96));
 	_viv_status_file_rects(rects);
 	string_copy_utf8_string(_viv_status_info_tip,localization_get_string(LOCALIZATION_ID_TOOLBAR_IMAGE_INFO));
@@ -1970,6 +1958,7 @@ static int _viv_status_text_wide(HDC hdc,const wchar_t *text)
 
 void _viv_status_update(void)
 {
+	_viv_queue_sync_current();
 	if (_viv_status_hwnd)
 	{
 		int part_array[_VIV_STATUS_PART_MAX];
@@ -2002,10 +1991,16 @@ void _viv_status_update(void)
 		SendMessage(_viv_status_hwnd,SB_GETBORDERS,0,(LPARAM)borders);
 		
 		*index_buf = 0;
-		nav_index = _viv_status_nav_index();
-		if (nav_index > 0)
 		{
-			string_printf(index_buf,localization_get_string(LOCALIZATION_ID_STATUS_BAR_POSITION_FORMAT),nav_index,_viv_playlist_count);
+			int q_pos = 0, q_total = 0;
+			if (_viv_queue_get_position(&q_pos,&q_total) && q_total > 0)
+				string_printf(index_buf,localization_get_string(LOCALIZATION_ID_STATUS_BAR_POSITION_FORMAT),q_pos,q_total);
+			else
+			{
+				nav_index = _viv_status_nav_index();
+				if (nav_index > 0)
+					string_printf(index_buf,localization_get_string(LOCALIZATION_ID_STATUS_BAR_POSITION_FORMAT),nav_index,_viv_playlist_count);
+			}
 		}
 
 		*preload_buf = 0;
@@ -2139,7 +2134,6 @@ void _viv_status_update(void)
 			string_copy_utf8_string(preload_buf,localization_get_string(LOCALIZATION_ID_STATUS_BAR_PRELOAD));
 		}
 
-
 		text = L"";
 
 		if (_viv_status_temp_text)
@@ -2180,7 +2174,6 @@ void _viv_status_update(void)
 			string_copy_utf8_string(text_buf,localization_get_string(LOCALIZATION_ID_STATUS_BAR_ROTATED_PREVIEW));
 			text = text_buf;
 		}
-
 
 		index_wide = 0;
 		dimension_wide = 0;
@@ -2293,13 +2286,15 @@ void _viv_status_update(void)
 
 		part_count = _viv_status_layout_parts(widths,rect.right - rect.left,
 			_viv_status_info_width() + VIV_UI_SCALE(44,os_logical_wide,96),part_array,_viv_status_roles);
-		_viv_status_frame_pane = _viv_status_file_pane = -1;
+		_viv_status_frame_pane = _viv_status_file_pane = _viv_status_index_pane = -1;
 		_viv_status_frame_wide = widths[_VIV_STATUS_FRAME];
 
 		for (parti=0; parti<part_count; parti++)
 		{
 			if (_viv_status_roles[parti] == _VIV_STATUS_FILE)
 				_viv_status_file_pane = parti;
+			if (_viv_status_roles[parti] == _VIV_STATUS_INDEX)
+				_viv_status_index_pane = parti;
 			if (_viv_status_roles[parti] == _VIV_STATUS_FRAME)
 			{
 				_viv_status_frame_pane = parti;
@@ -2468,7 +2463,7 @@ int _viv_status_draw_item(DRAWITEMSTRUCT *draw_item)
 	text_color = viv_theme_color(VIV_TK_TEXT);
 	if (_viv_status_roles[part] == _VIV_STATUS_INDEX)
 	{
-		text_color = viv_theme_color(VIV_TK_TEXT2);
+		text_color = viv_theme_color(VIV_TK_LINK);
 	}
 	
 	// draw the text inset like the native panes.
@@ -2790,7 +2785,7 @@ void _viv_start_hide_cursor_timer(void)
 // only exists while the pointer does - the strip kept the wide tail the
 // pair forced onto every window for one hover at a time. the settings
 // row still owns whether the chip appears (the ini key never moved).
-static HWND _viv_pixel_chip_hwnd;
+static HWND _viv_pixel_chip_hwnd = 0;
 static BYTE _viv_pixel_chip_tracking = 0;
 
 #define _VIV_PIXEL_CHIP_LINE 20 // one readout line's dip height.
@@ -2815,7 +2810,21 @@ static LRESULT CALLBACK _viv_pixel_chip_proc(HWND hwnd,UINT msg,WPARAM wParam,LP
 			hdc = BeginPaint(hwnd,&ps);
 
 			GetClientRect(hwnd,&rect);
-			FillRect(hdc,&rect,viv_theme_brush(VIV_TK_NAV_FACE));
+			{
+				int radius = VIV_UI_SCALE(VIV_UI_RADIUS,os_logical_wide,96);
+				HPEN pen = CreatePen(PS_SOLID,1,viv_theme_color(VIV_TK_LINE));
+				HPEN old_pen = (HPEN)SelectObject(hdc,pen);
+				HGDIOBJ old_brush = SelectObject(hdc,viv_theme_brush(VIV_TK_FACE));
+				if ((radius < 2) || ((rect.right - rect.left) < radius * 4) || ((rect.bottom - rect.top) < radius * 4))
+				{
+					radius = 2;
+				}
+				FillRect(hdc,&rect,viv_theme_brush(VIV_TK_FACE));
+				RoundRect(hdc,rect.left,rect.top,rect.right,rect.bottom,radius * 2,radius * 2);
+				SelectObject(hdc,old_brush);
+				SelectObject(hdc,old_pen);
+				DeleteObject(pen);
+			}
 
 			pad = VIV_UI_SCALE(VIV_UI_PAD,os_logical_wide,96);
 			line_high = (rect.bottom - rect.top - pad * 2) / 2;
@@ -2853,6 +2862,9 @@ static LRESULT CALLBACK _viv_pixel_chip_proc(HWND hwnd,UINT msg,WPARAM wParam,LP
 
 			return 0;
 		}
+
+		case WM_ERASEBKGND:
+			return 1;
 
 		case WM_MOUSEACTIVATE:
 
@@ -2979,11 +2991,29 @@ void _viv_pixel_chip_follow(void)
 
 	GetCursorPos(&pt);
 
-	// the chip rides past the cursor's lower right, one pad clear of it -
-	// close enough to read as the pixel's own label, clear enough to keep
-	// the read beneath it visible.
-	SetWindowPos(_viv_pixel_chip_hwnd,HWND_TOPMOST,pt.x + pad,pt.y + pad,wide,high,SWP_NOACTIVATE | SWP_SHOWWINDOW);
+	{
+		int chip_x = pt.x + pad;
+		int chip_y = pt.y + pad;
+		HMONITOR monitor = MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST);
+		if (monitor)
+		{
+			MONITORINFO mi;
+			mi.cbSize = sizeof(mi);
+			if (GetMonitorInfoW(monitor,&mi))
+			{
+				if (chip_x + wide > mi.rcWork.right) chip_x = pt.x - pad - wide;
+				if (chip_y + high > mi.rcWork.bottom) chip_y = pt.y - pad - high;
+				if (chip_x < mi.rcWork.left) chip_x = mi.rcWork.left;
+				if (chip_y < mi.rcWork.top) chip_y = mi.rcWork.top;
+			}
+		}
+		// the chip rides past the cursor's lower right, one pad clear of it -
+		// close enough to read as the pixel's own label, clear enough to keep
+		// the read beneath it visible.
+		SetWindowPos(_viv_pixel_chip_hwnd,HWND_TOPMOST,chip_x,chip_y,wide,high,SWP_NOACTIVATE | SWP_SHOWWINDOW);
+	}
 
+	InvalidateRect(_viv_pixel_chip_hwnd,0,FALSE);
 	_viv_pixel_chip_tracking = 1;
 }
 

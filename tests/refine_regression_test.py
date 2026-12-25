@@ -211,7 +211,10 @@ typedef struct { int left,top,right,bottom; } RECT;
 #define MAKEWPARAM(command,unused) (command)
 #define GET_X_LPARAM(value) ((int16_t)((value)&0xffff))
 #define GET_Y_LPARAM(value) ((int16_t)((value)>>16))
-static int os_logical_wide=300,_viv_status_hwnd=1,_viv_status_file_pane=1;
+static int os_logical_wide=300,_viv_status_hwnd=1,_viv_status_file_pane=1,_viv_status_index_pane=-1;
+#define VIV_ID_VIEW_QUEUE 99
+static void _viv_queue_toggle_at(int h,const RECT *r){(void)h;(void)r;}
+static void _viv_queue_toggle(void){}
 static int _viv_hwnd=2,_viv_status_tooltip_hwnd,dispatch_count,last_command,capture;
 static RECT pane={3,2,223,79};
 static struct {struct {wchar_t cFileName[16];} fd;} _viv_slot_current={{L"test.jpg"}};
@@ -770,9 +773,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=ROOT)
     parser.add_argument("--out", type=Path)
-    parser.add_argument("suites", nargs="*", choices=("theme", "hold", "status", "decimal", "size_ladder", "typography", "corners", "renderers"))
+    parser.add_argument("suites", nargs="*", help="suites to run")
     args = parser.parse_args()
     suites = {"theme": theme, "hold": hold, "status": status, "decimal": decimal, "size_ladder": size_ladder, "typography": typography, "corners": corners, "renderers": renderers}
+    for s in args.suites:
+        if s not in suites:
+            parser.error(f"invalid choice: {s!r}")
     result = {name: suites[name](args.source_root) for name in args.suites or suites}
     output = json.dumps(result, ensure_ascii=False, indent=2)
     if args.out:

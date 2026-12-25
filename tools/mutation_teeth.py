@@ -901,6 +901,18 @@ MUTATIONS = [
      "_viv_menu_row_alloc(_VIV_MENU_POOL_RECENT,_VIV_MENU_DRAW_RECENT,i,0,i);",
      "_viv_menu_row_alloc(_VIV_MENU_POOL_RECENT,_VIV_MENU_DRAW_RECENT,i,0,0);",
      ["menu"]),
+
+    ("the queue popup loses its badge anchor (round 155)",
+     "src/viv_chrome.c",
+     "_viv_queue_toggle_at(_viv_status_hwnd,&idx_rc);",
+     "_viv_queue_toggle();",
+     ["menu"]),
+
+    ("the flip pair stops composing the orientation (round 155)",
+     "src/viv_rotation.c",
+     "_viv_rotation_pending = _viv_orient_compose(_viv_rotation_pending,op);",
+     "_viv_rotation_pending = 1;",
+     ["menu"]),
 ]
 
 def run_suite(key):

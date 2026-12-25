@@ -401,7 +401,19 @@ def t_localization_alignment():
             "LOCALIZATION_ID_STATUS_BAR_ROTATED_PREVIEW",
             "LOCALIZATION_ID_STATUS_BAR_SHOW_IN_FOLDER",
             "LOCALIZATION_ID_RENDERER_D3D12",
-            "LOCALIZATION_ID_STATUS_BAR_ROTATING")
+            "LOCALIZATION_ID_STATUS_BAR_ROTATING",
+            # round-155: the flip pair and its toolbar faces ride the tail.
+            "LOCALIZATION_ID_FLIP_HORIZONTAL",
+            "LOCALIZATION_ID_FLIP_VERTICAL",
+            "LOCALIZATION_ID_TOOLBAR_FLIP_HORIZONTAL",
+            "LOCALIZATION_ID_TOOLBAR_FLIP_VERTICAL",
+            # round-155: the queue popup - its title, its toolbar face and
+            # its three status formats.
+            "LOCALIZATION_ID_IMAGE_QUEUE",
+            "LOCALIZATION_ID_TOOLBAR_QUEUE",
+            "LOCALIZATION_ID_QUEUE_PROGRESS_FORMAT",
+            "LOCALIZATION_ID_QUEUE_VIEWED_FORMAT",
+            "LOCALIZATION_ID_QUEUE_EMPTY")
     check("enum ends with the dark+backdrop+ux+remake+closure ids (rc.79: the zoom ids retired; rc.6: the dimensions format retired; rc.7: the startup shortcut retired; r96: the renderer and toolbar ids ride the tail; r113: the init-failed id rides the tail; r114: the icon-only pair rides the tail)", tuple(ids[-len(tail):]) == tail)  # round-125: the remake tail is eight ids longer; round-128: four more; round-129: two more; rc.4: two more; rc.6: two more; round-148: five more (the consent pair, the lock caption, the uninstall ask); rc.2: four more (the exit ask's caption, faces and message)
     check("en ends with the dark+backdrop+ux+remake ids (rc.79: the zoom ids retired; rc.6: the dimensions format retired; rc.7: the startup shortcut retired; r113: the init-failed id rides the tail; r114: the icon-only pair rides the tail)", tuple(en[-len(tail):]) == tail)  # round-125: the remake tail is eight ids longer; round-128: four more; round-129: two more; rc.4: two more; rc.6: two more; round-148: five more; rc.2: four more (the exit ask's caption, faces and message)
     check("zh ends with the dark+backdrop+ux+remake ids (rc.79: the zoom ids retired; rc.6: the dimensions format retired; rc.7: the startup shortcut retired; r113: the init-failed id rides the tail; r114: the icon-only pair rides the tail)", tuple(zh[-len(tail):]) == tail)  # round-125: the remake tail is eight ids longer; round-128: four more; round-129: two more; rc.4: two more; rc.6: two more; round-148: five more; rc.2: four more (the exit ask's caption, faces and message)
@@ -463,9 +475,9 @@ def t_version():
     sm = re.search(r'#define\s+VERSION_STRING\s+"([^"]*)"', vh)
     vstr = sm.group(1) if sm else None
     check("version.h = 1.1.18.128 (the pan repaint round)",
-          (major, minor, rev, build) == ("1", "1", "19", "130") and vtype == "")
+          (major, minor, rev, build) == ("1", "1", "19", "131") and vtype == "")
     check("VERSION_STRING is the release identity (the 1.1.18 tag)",
-          vstr == "1.1.19-rc.1")
+          vstr == "1.1.19-rc.2")
     check("rc derives everything from version.h",
           '#include "../src/version.h"' in rc and
           "FILEVERSION VERSION_MAJOR,VERSION_MINOR,VERSION_REVISION,VERSION_BUILD" in rc and
@@ -1155,7 +1167,7 @@ def t_review_fixes():
     # the suite reads the splice - nine bounded copies now live in the
     # domain modules, six of them spliced into view).
     check("all fd.cFileName copies are bounded",
-          viv.count("string_copy_with_bufsize(fd.cFileName,MAX_PATH") == 6)
+          viv.count("string_copy_with_bufsize(fd.cFileName,MAX_PATH") == 7)  # round-155: the queue's directory walk grows the bounded set to seven
     check("no unbounded fd.cFileName copy remains",
           "string_copy(fd.cFileName," not in viv)
 
@@ -1517,7 +1529,7 @@ def t_release_engineering_round5():
         check("%s no longer references vs2005" % f, needle not in t)
     fp = read("voidImageViewer.files.props").decode("utf-8", errors="replace")
     check("shared props carries the full compile list",
-          len(re.findall(r"<ClCompile ", fp)) == 105)  # 81 + 11 R70 domains + wndproc + the R77 menubar module + the rc.8 toolbar/settings domains + the theme core and the msgbox + the R94 qoi and wic decoders + the R96 gl, d3d and shell menu modules + the R102 export module
+          len(re.findall(r"<ClCompile ", fp)) == 106)  # 81 + 11 R70 domains + wndproc + the R77 menubar module + the rc.8 toolbar/settings domains + the theme core and the msgbox + the R94 qoi and wic decoders + the R96 gl, d3d and shell menu modules + the R102 export module + the round-155 queue domain
     check("shared props has no phantom res\\resource reference",
           'res\\resource"' not in fp)
     check("shared props has the resource script and the app icon only",
@@ -1624,8 +1636,8 @@ def t_modernization_round6():
           os.path.exists("src/glyphs.c") and os.path.exists("src/glyphs.h")
           and "glyphs.c" in fp and "glyphs.h" in fp)
     check("the props counts grew by the glyphs pair, the R70 domains, the wndproc pair, the remake pair, the R96 renderers and the R102 export module",
-          len(re.findall(r"<ClCompile ", fp)) == 105
-          and len(re.findall(r"<ClInclude ", fp)) == 74)
+          len(re.findall(r"<ClCompile ", fp)) == 106
+          and len(re.findall(r"<ClInclude ", fp)) == 75)  # round-155: the queue domain joins the compile list (106/75)
     check("glyphs.c loads its own gdi+ flat api table",
           '"GdipCreatePen1"' in gc and '"GdipDrawLinesI"' in gc
           and '"GdipCreateBitmapFromScan0"' in gc
@@ -3267,7 +3279,7 @@ def t_about_band_round64():
 
     version = read("src/version.h").decode("latin-1")
     check("the release candidate line rides the current build (the reentry state round sweeps the pin)",
-          "#define VERSION_BUILD 130" in version)
+          "#define VERSION_BUILD 131" in version)
 
     changes = read("Changes.txt").decode("utf-8", errors="replace")
     check("the changelog states the two coordinate systems and the template move",
@@ -3338,8 +3350,8 @@ def t_white_band_round67():
 
     version = read("src/version.h").decode("latin-1")
     check("the version pins ride the current release (the reentry state round sweeps them)",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
     changes = read("Changes.txt").decode("utf-8", errors="replace")
     check("the changelog states the flip sweep gap and the frame fix",
@@ -3366,7 +3378,7 @@ def t_split_architecture_round69():
     #    declarations, never code).
     viv_lines = viv.count("\n") + 1
     check("the spliced code stays inside the growth window",
-          viv_lines >= 21130 and viv_lines <= 38400)  # (见 total 行的校准注)  # round-102 recalibration: the export module joins the splice (measured 30548); round-108: the cache-set ceiling joins the load domain (measured 31129); round-109: the slot architecture (measured 31138); round-110: the audit response (measured 31170); round-112: the command picker cascade joins the settings domain (measured 31410); round-113: the audit response - the init checks, the ime dissociation, the reply wakeup duty and the offset validator (measured 31613); round-114: the classic options dialogs retire (measured 30523); round-118: the seventh audit response - the clipboard gates, the identity binding, the job snapshot and the interlocked stage (measured 30741); round-120: the memory and cache round (measured 30961); round-121: the gui limits round (measured 31081); round-122: the resume and chain round (measured 31118); round-123: the report fusion round (measured 31221 after the cross-check patch); round-125: the field response round (measured 31647), then the settings remake (measured 31990); round-126: the settings footer round (measured 32740); round-129: the default-app honesty round (measured 32990); round-132: the toolbar paging round (measured 33405); round-138: the field feedback round (measured 34217); round-139: the layout migration round (measured 34229); round-140: the field feedback round II (measured 34622); round-141: the default programs round (measured 34734); round-147: the review verdict round (measured 34976); round-148: the field response round III (measured 35533); the p0 fix round (2026-10-17): the silent-failure reporting and the config integrity work land for real (measured 36423); rc.2 (2026-10-18): the corrupted-settings round - the walk fix, the ask's localization, the playlist directory seat and the uninstall's preserved-copies sweep (measured 37026)
+          viv_lines >= 21130 and viv_lines <= 40200)  # (见 total 行的校准注)  # round-155: the queue domain joins the splice (measured 39785)
 
     # 2. recalibrated in R70: the state layer and the domain modules now
     #    exist (see t_split_architecture_round70 for the landing guards).
@@ -3392,7 +3404,7 @@ def t_split_architecture_round70():
           raw_viv.count("\n") + 1 < 5000)
 
     # 2. every domain module exists and is under the 3,000 line cap
-    domains = ["recent", "playlist", "load", "anim", "render", "chrome",
+    domains = ["recent", "playlist", "queue", "load", "anim", "render", "chrome",
                "dark", "dialogs", "view", "rotation", "install", "menu"]
     for d in domains:
         p = f"src/viv_{d}.c"
@@ -3400,7 +3412,7 @@ def t_split_architecture_round70():
         check(f"the {d} domain module exists", ok)
         if ok:
             n = open(p, "rb").read().decode("utf-8", errors="replace").count("\n") + 1
-            cap = 3560 if d == "view" else (3400 if d == "wndproc" else 3000)  # round-147: the https launch contract takes the view over the old cap (measured 3528)  # rc.11: the settimer guard takes the view over the old cap (measured 3506)  # round-128: the rotate ask and the delete retire take the view to 3450 (measured 3450)  # round-125: the successor window machine takes the view home (measured 3380)  # r114: the paste text fallback joins the wndproc domain (measured 3322)  # rc.5: view takes the gesture cluster home (+243); rc.4: wndproc takes the halftone palette and the dpi icons home (+232)
+            cap = 3560 if d == "view" else (3400 if d == "wndproc" else (3100 if d == "chrome" else 3000))  # round-147: the https launch contract takes the view over the old cap (measured 3528)  # rc.11: the settimer guard takes the view over the old cap (measured 3506)  # round-128: the rotate ask and the delete retire take the view to 3450 (measured 3450)  # round-125: the successor window machine takes the view home (measured 3380)  # r114: the paste text fallback joins the wndproc domain (measured 3322)  # rc.5: view takes the gesture cluster home (+243); rc.4: wndproc takes the halftone palette and the dpi icons home (+232)  # round-155: the queue popup takes the chrome domain over the old cap (measured 3026); the queue domain itself measured 1302
             check(f"viv_{d}.c is under the {cap}-line cap", n < cap, f"({n})")
 
     # 3. the state layer exists and carries the transition externs
@@ -3427,7 +3439,7 @@ def t_split_architecture_round70():
     #    ~200 declaration lines larger than the 21,130 line baseline.
     total = viv.count("\n") + 1
     check("the spliced total stays in the growth window",
-          21130 <= total <= 38400, f"({total})")  # (校准注同上) round-102 recalibration (the export module measured 30548); quiet chrome (2026-11-14): the command band, the zoom cluster and the settings row system land (measured 37633); round-108: the cache-set block (measured 31129); round-109: the slot architecture (measured 31138); round-110: the audit response (measured 31170); round-112: the command picker cascade joins the settings domain (measured 31410); round-113: the audit response - the init checks, the ime dissociation, the reply wakeup duty and the offset validator (measured 31613); round-114: the classic options dialogs retire (measured 30523); round-118: the seventh audit response (measured 30741); round-120: the memory and cache round (measured 30961); round-121: the gui limits round (measured 31081); round-122: the resume and chain round (measured 31118); round-123: the report fusion round (measured 31221 after the cross-check patch); round-125: the field response round (measured 31647), then the settings remake (measured 31990); round-126: the settings footer round (measured 32740); round-129: the default-app honesty round (measured 32990); round-132: the toolbar paging round (measured 33405); round-138: the field feedback round (measured 34217); round-139: the layout migration round (measured 34229); round-140: the field feedback round II (measured 34622); round-141: the default programs round (measured 34734); round-147: the review verdict round (measured 34976); round-148: the field response round III (measured 35533); the p0 fix round (2026-10-17): measured 36898 (the splice plus the state tail); rc.2 (2026-10-18): measured 37026 (the playlist directory seat and the uninstall's preserved-copies sweep ride the splice); rc.6 (2026-11-19): the gesture hardening round - the zoom preview source and the close-contact floor state join the view domain (measured 38036); rc.6 (2026-11-19): the gesture hardening round - the zoom preview source and the close-contact floor state join the view domain (measured 38036)
+          21130 <= total <= 40200, f"({total})")  # (校准注同上) round-155: the queue domain joins the splice (measured 39785); rc.6 (2026-11-19): the gesture hardening round - the zoom preview source and the close-contact floor state join the view domain (measured 38036)
 
     # 6. the fourth CI catch stays guarded: a measurement macro expanded
     #    inside a struct body must see both its #define and the extern it
@@ -3504,11 +3516,11 @@ def t_structure_round76():
     expected = ["viv_anim.c", "viv_chrome.c", "viv_dark.c", "viv_dialogs.c",
                 "viv_export.c", "viv_install.c", "viv_load.c", "viv_menu.c",
                 "viv_menubar.c", "viv_msgbox.c", "viv_playlist.c",
-                "viv_recent.c", "viv_render.c", "viv_rotation.c", "viv_selfshot.c",
-                "viv_settings.c", "viv_theme.c", "viv_toolbar.c",
+                "viv_queue.c", "viv_recent.c", "viv_render.c", "viv_rotation.c",
+                "viv_selfshot.c", "viv_settings.c", "viv_theme.c", "viv_toolbar.c",
                 "viv_view.c", "viv_wndproc.c"]
     check("the splice manifest includes the rotation domain",
-          actual == expected, f"({actual})")  # round-102: the export module joins
+          actual == expected, f"({actual})")  # round-102: the export module joins; round-155: the queue domain joins
     check("the state layer is the splice tail",
           os.path.exists("src/viv_state.h"))
 
@@ -3585,8 +3597,8 @@ def t_structure_round76():
     # 7. the version moved to rc.5 / build 47.
     version = read("src/version.h").decode()
     check("the version is 1.1.18-rc.7 build 124",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     changes = read("Changes.txt").decode("utf-8", errors="replace")
     check("the changelog states the structure round",
           "the structure round" in changes and
@@ -3644,8 +3656,8 @@ def t_theme_race_round72():
 
     version = read("src/version.h").decode("latin-1")
     check("the version pins ride the current release (the reentry state round sweeps them)",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
     changes = read("Changes.txt").decode("utf-8", errors="replace")
     check("the changelog states the race and the self heal",
@@ -4208,8 +4220,8 @@ def t_review_absorption_round82():
     # 6. the version and the changelog.
     version = read("src/version.h").decode()
     check("the version is 1.1.18-rc.7 build 124",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     flat = " ".join(changes.split())
     check("the changelog states the review absorption",
           "the review absorption round" in flat and
@@ -4384,8 +4396,8 @@ def t_halftone_palette_round89():
           "DeleteObject(_viv_halftone_palette)" in destroy)
     # 4. the version and the readme candidate slot.
     check("the version is 1.1.18-rc.7 build 124",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     check("the rc.3 entry rides the one-line list (the rc.4 candidate took the slot)",
           "**1.1.13-rc.3 \u2014" not in readme)
     # 5. the changelog carries the round.
@@ -4505,8 +4517,8 @@ def t_high_dpi_icons_round90():
           vivc.index("_viv_icons_apply(_viv_hwnd);") >
           vivc.index("os_window_update_dpi(_viv_hwnd);"))
     check("the version is 1.1.18-rc.7 build 124",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     check("the rc.4 entry rides the one-line list (the rc.5 candidate took the slot)",
           "**1.1.13-rc.4 \u2014" not in readme)
     # 5. the changelog carries the round.
@@ -4581,8 +4593,8 @@ def t_dead_residue_round91():
           "#define OS_BS_CHECKEDDISABLED 8" in osh)
     # 5. the version and the readme slot.
     check("the version is 1.1.18-rc.7 build 124",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     check("the current line is the stable promotion stable",
           "**1.1.16 \u2014 the previous stable**" in readme)
     # 6. the changelog carries the round.
@@ -4716,8 +4728,8 @@ def t_peripheral_residue_round92():
                if ts_light.get(k) != light_c.get(k)}))
     # 6. the version and the readme slot.
     check("the version is 1.1.18-rc.7 build 124",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     check("the current line is the stable promotion stable",
           "**1.1.16 \u2014 the previous stable**" in readme)
     # 7. the changelog carries the round.
@@ -4831,8 +4843,8 @@ def t_format_horizons_round94():
     check("the changelog top entry is the stable promotion",
           "Stable: Version 1.1.13 (the format horizons round)" in changes)
     check("the version is 1.1.18-rc.7 build 124",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
     # 9. the closing scan's slam-dunks: two dead prototypes retire
     #    (the dispatch-wired families stay - macro token pasting is
@@ -5002,7 +5014,8 @@ def t_todo_closure_round96():
           "src/shellmenu.c" in files_txt and
           "src/viv_export.c" in files_txt and
           "src/viv_rotation.c" in files_txt and
-          files_txt.count("\n") == 105)
+          "src/viv_queue.c" in files_txt and
+          files_txt.count("\n") == 106)  # round-155: the queue unit joins the list (106)
     check("the shared props list carries all six new files",
           props.count('Include="..\\src\\hwd3d_modern.c"') == 1 and
           props.count('Include="..\\src\\hwd3d.c"') == 1 and
@@ -5021,8 +5034,8 @@ def t_todo_closure_round96():
     check("the changelog carries the todo closure pre-release (below the fixture round)",
           "Pre-release: Version 1.1.14-rc.1 (the todo closure round)" in changes)
     check("the version is 1.1.18-rc.7 build 124 (the navigation visibility round pins ride it)",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
 def t_field_sweep_round93():
     """Guards for the field sweep round (1.1.13-rc.7: the cold-start
@@ -5164,8 +5177,8 @@ def t_field_sweep_round93():
 
     # 7. the version and the readme slot.
     check("the version is 1.1.18-rc.7 build 124",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     check("the current line is the stable promotion stable",
           "**1.1.16 \u2014 the previous stable**" in readme)
     check("the rc.6 entry rides the one-line list",
@@ -5386,8 +5399,8 @@ def t_fixture_round98():
     check("the changelog carries the fixture round pre-release (below the navigation visibility round)",
           "Pre-release: Version 1.1.14-rc.2 (the fixture round)" in changes)
     check("the version is 1.1.18-rc.7 build 124 (the navigation visibility round pins ride it)",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
 
 def t_navigation_visibility_round99():
@@ -5460,8 +5473,8 @@ def t_navigation_visibility_round99():
     check("the changelog carries the navigation visibility round pre-release (below the corner and audit response round)",
           "Pre-release: Version 1.1.14-rc.3 (the navigation visibility round)" in changes)
     check("the version is 1.1.18-rc.7 build 124 (the corner and audit response round pins ride it)",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
 
 def t_audit_response_round101():
@@ -5562,8 +5575,8 @@ def t_audit_response_round101():
     check("the changelog carries the corner and audit response round pre-release (below the pixel oracle round)",
           "Pre-release: Version 1.1.14-rc.4 (the corner and audit response round)" in changes)
     check("the version is 1.1.18-rc.7 build 124",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     check("the readme discloses the unsigned binaries",
           "binaries are unsigned" in readme)
     check("the readme's format line conditions the store-backed codecs",
@@ -5655,10 +5668,10 @@ def t_pixel_oracle_round102():
     # 4. the version, the changelog, the readme.
     top = changes.lstrip("\ufeff").split("\r\n")[0]
     check("the changelog top entry is the review verdict round pre-release",
-          top == "Pre-release: Version 1.1.19-rc.1 (the recent-files menu round)", top)
+          top == "Pre-release: Version 1.1.19-rc.2 (the queue and flip round)", top)
     check("the version is 1.1.18-rc.7 build 124",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     check("the readme candidate slot holds the navigation faces round",
           "**1.1.16 \u2014 the previous stable**" in readme)
     flat_changes = " ".join(changes.split())
@@ -5974,10 +5987,10 @@ def t_input_ceiling_round104():
     # 4. the version, the changelog, the readme.
     top = changes.lstrip("\ufeff").split("\r\n")[0]
     check("the changelog top entry is the review verdict round pre-release",
-          top == "Pre-release: Version 1.1.19-rc.1 (the recent-files menu round)", top)
+          top == "Pre-release: Version 1.1.19-rc.2 (the queue and flip round)", top)
     check("the version is 1.1.18-rc.7 build 124",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     check("the readme candidate slot holds the navigation faces round",
           "**1.1.16 \u2014 the previous stable**" in readme)
     flat_changes = " ".join(changes.split())
@@ -6119,10 +6132,10 @@ def t_renderer_parity_round105():
     # 5. the version, the changelog, the readme.
     top = changes.lstrip("\ufeff").split("\r\n")[0]
     check("the changelog top entry is the review verdict round pre-release",
-          top == "Pre-release: Version 1.1.19-rc.1 (the recent-files menu round)", top)
+          top == "Pre-release: Version 1.1.19-rc.2 (the queue and flip round)", top)
     check("the version is 1.1.18-rc.7 build 124",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     check("the readme candidate slot holds the navigation faces round",
           "**1.1.16 \u2014 the previous stable**" in readme)
     flat_changes = " ".join(changes.split())
@@ -6235,10 +6248,10 @@ def t_navigation_faces_round106():
     # 6. the version, the changelog, the readme.
     top = changes.lstrip("\ufeff").split("\r\n")[0]
     check("the changelog top entry is the review verdict round pre-release",
-          top == "Pre-release: Version 1.1.19-rc.1 (the recent-files menu round)", top)
+          top == "Pre-release: Version 1.1.19-rc.2 (the queue and flip round)", top)
     check("the version is 1.1.18-rc.7 build 124",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     check("the readme candidate slot holds the navigation faces round",
           "**1.1.16 \u2014 the previous stable**" in readme)
     flat_changes = " ".join(changes.split())
@@ -6452,8 +6465,8 @@ def t_stable_promotion_round108():
     # 1. the version marks the stable promotion (the rc phase suffix
     #    is gone; the plain tag form is the stable release form).
     check("version.h = 1.1.15-rc.11.90 (the stable promotion round pins ride the slot architecture round)",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version and
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version and
           '#define VERSION_TYPE ""' in version)
 
     # 2. the defaults the promotion promises, pinned as facts: both
@@ -6551,7 +6564,7 @@ def t_stable_promotion_round108():
 
     # 8. the changelog, the readme and the demotion ride the promotion
     check("the changelog tops with the slot architecture round",
-          changes.lstrip("\ufeff").startswith("Pre-release: Version 1.1.19-rc.1"))
+          changes.lstrip("\ufeff").startswith("Pre-release: Version 1.1.19-rc.2"))
     check("the readme current-stable line says 1.1.14",
           "**1.1.16 \u2014 the previous stable**" in readme)
     check("the 1.1.13 full section demotes to the one-line list",
@@ -6587,8 +6600,8 @@ def t_slot_architecture_round109():
 
     # 1. the version mark
     check("version.h = 1.1.15-rc.11.90 (the slot architecture round's pins ride the audit response round)",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
     # 2. the type: one held image - the file identity, the frames,
     #    both counts, the dimensions and the preload role's state -
@@ -6703,7 +6716,7 @@ def t_slot_architecture_round109():
 
     # 12. the changelog, the readme and the candidate block
     check("the changelog tops with the slot architecture round",
-          changes.lstrip("\ufeff").startswith("Pre-release: Version 1.1.19-rc.1"))
+          changes.lstrip("\ufeff").startswith("Pre-release: Version 1.1.19-rc.2"))
     check("the readme carries one stable block and the diet retired the candidate ladder",
           readme.count("(the current stable):**") == 1 and
           "**1.1.15-rc.6 \u2014" not in readme)
@@ -6740,8 +6753,8 @@ def t_audit_response_round110():
 
     # 1. the version mark
     check("version.h = 1.1.15-rc.11.90 (the fourth audit response round)",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
     # 2. the neighbor predicate: one helper in the navigation domain,
     #    declared on the navigation's own export face, carrying the
@@ -6805,7 +6818,7 @@ def t_audit_response_round110():
 
     # 6. the changelog, the readme and the candidate rotation
     check("the changelog tops with the fourth audit response round",
-          changes.lstrip("\ufeff").startswith("Pre-release: Version 1.1.19-rc.1"))
+          changes.lstrip("\ufeff").startswith("Pre-release: Version 1.1.19-rc.2"))
     check("the rc.1 one-liner retired with the 1.1.16 diet (the ledger keeps the arc)",
           "**1.1.15-rc.6 \u2014" not in readme and
           readme.count("(the current stable):**") == 1)
@@ -6853,8 +6866,8 @@ def t_audit_response_round111():
 
     # 1. the version mark
     check("version.h = 1.1.15-rc.11.90 (the fifth audit response round)",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
     # 2. the navigation trio - the sort pollution: the path completes
     #    before the first compare, at all three scan sites, and the six
@@ -6953,7 +6966,7 @@ def t_audit_response_round111():
 
     # 12. the changelog, the readme and the candidate rotation
     check("the changelog tops with the fifth audit response round",
-          changes.lstrip("\ufeff").startswith("Pre-release: Version 1.1.19-rc.1"))
+          changes.lstrip("\ufeff").startswith("Pre-release: Version 1.1.19-rc.2"))
     check("the changelog carries the round's own ledger",
           "the navigation trio first, because two of the three are ordering defects" in changes and
           "the ladder step is extracted, not self-written" in changes and
@@ -7287,8 +7300,8 @@ def t_audit_response_round113():
 
     # 9. the version mark.
     check("version.h = 1.1.15-rc.11.90 (the sixth audit response round)",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
 
 def t_command_picker_round112():
@@ -7317,8 +7330,8 @@ def t_command_picker_round112():
 
     # 1. the version mark
     check("version.h = 1.1.15-rc.11.90 (the command picker round)",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
     # 2. the command dropdown answers through the cascade picker, and
     #    the flat call that used to feed it retired.
@@ -7373,12 +7386,12 @@ def t_command_picker_round112():
     # 11. the default keys all install onto real table commands (the
     #     entry-point census's keyboard leg).
     check("the default keys all install onto real commands",
-          viv.count("{VIV_ID_") == 62 and  # r114: the options page-id array left with the classic dialogs
+          viv.count("{VIV_ID_") == 63 and  # r114: the options page-id array left with the classic dialogs; round-155: the queue's ctrl+shift+q joins the table
           "_viv_command_index_from_command_id(_viv_default_keys[i].command_id)" in viv)
 
     # 12. the changelog, the readme and the candidate rotation
     check("the changelog tops with the command picker round",
-          changes.lstrip("\ufeff").startswith("Pre-release: Version 1.1.19-rc.1"))
+          changes.lstrip("\ufeff").startswith("Pre-release: Version 1.1.19-rc.2"))
     check("the changelog carries the round's own ledger",
           "eighty-six commands\r\n\twere unreachable" in changes and
           "the cascade is the real menu tree" in changes and
@@ -7662,8 +7675,8 @@ def t_memory_and_cache_round120():
 
     # 12. the version moved to rc.11 build 90 (the sweep that renamed this round's pins).
     check("the version moved to 1.1.15-rc.11 build 90",
-          "#define VERSION_BUILD 130" in vh and
-          '#define VERSION_STRING "1.1.19-rc.1"' in vh)
+          "#define VERSION_BUILD 131" in vh and
+          '#define VERSION_STRING "1.1.19-rc.2"' in vh)
 
 
 def t_gui_limits_round121():
@@ -7771,10 +7784,10 @@ def t_gui_limits_round121():
     # 10. the version and the changelog.
     top = changes.lstrip("\ufeff").split("\r\n")[0]
     check("the changelog top entry is the review verdict round pre-release",
-          top == "Pre-release: Version 1.1.19-rc.1 (the recent-files menu round)", top)
+          top == "Pre-release: Version 1.1.19-rc.2 (the queue and flip round)", top)
     check("the version is 1.1.18-rc.7 build 124",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
 
 def t_resume_and_chain_round122():
@@ -7911,10 +7924,10 @@ def t_resume_and_chain_round122():
     # 6. the version, the changelog and the readme twins.
     top = changes.lstrip("\ufeff").split("\r\n")[0]
     check("the changelog top entry is the review verdict round pre-release",
-          top == "Pre-release: Version 1.1.19-rc.1 (the recent-files menu round)", top)
+          top == "Pre-release: Version 1.1.19-rc.2 (the queue and flip round)", top)
     check("the version is 1.1.18-rc.7 build 124",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     check("the readme twins carry the promotion as the stable",
           "**1.1.18 \u2014 the touch and hardware arc (the current stable):**" in readme and
           "**1.1.18 \u2014 \u89e6\u63a7\u4e0e\u786c\u4ef6\u5f27\u7ebf\uff08\u5f53\u524d\u7a33\u5b9a\u7248\uff09\uff1a**" in readme_cn)
@@ -8417,10 +8430,10 @@ def t_report_fusion_round123():
     # 22. the version, the changelog and the readme twins.
     top = changes.lstrip("\ufeff").split("\r\n")[0]
     check("the changelog top entry is the review verdict round pre-release",
-          top == "Pre-release: Version 1.1.19-rc.1 (the recent-files menu round)", top)
+          top == "Pre-release: Version 1.1.19-rc.2 (the queue and flip round)", top)
     check("the version is 1.1.18-rc.7 build 124",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     check("the readme twins carry the promotion as the stable",
           "**1.1.18 \u2014 the touch and hardware arc (the current stable):**" in readme and
           "**1.1.18 \u2014 \u89e6\u63a7\u4e0e\u786c\u4ef6\u5f27\u7ebf\uff08\u5f53\u524d\u7a33\u5b9a\u7248\uff09\uff1a**" in readme_cn)
@@ -8606,10 +8619,10 @@ def t_settings_capacity_round126():
     # 6. the version, the changelog and the readme twins.
     top = changes.lstrip("\ufeff").split("\r\n")[0]
     check("the changelog top entry is the settings footer round pre-release",
-          top == "Pre-release: Version 1.1.19-rc.1 (the recent-files menu round)", top)
+          top == "Pre-release: Version 1.1.19-rc.2 (the queue and flip round)", top)
     check("the version is 1.1.18-rc.7 build 124",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     check("the readme twins carry the promotion as the stable",
           "**1.1.18 \u2014 the touch and hardware arc (the current stable):**" in readme and
           "**1.1.18 \u2014 \u89e6\u63a7\u4e0e\u786c\u4ef6\u5f27\u7ebf\uff08\u5f53\u524d\u7a33\u5b9a\u7248\uff09\uff1a**" in readme_cn)
@@ -8699,10 +8712,10 @@ def t_pill_field_round127():
     # 5. the version, the changelog and the readme twins.
     top = changes.lstrip("\ufeff").split("\r\n")[0]
     check("the changelog top entry is the pill field round pre-release",
-          top == "Pre-release: Version 1.1.19-rc.1 (the recent-files menu round)", top)
+          top == "Pre-release: Version 1.1.19-rc.2 (the queue and flip round)", top)
     check("the version is 1.1.18-rc.7 build 124",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     check("the readme twins carry the promotion as the stable",
           "**1.1.18 \u2014 the touch and hardware arc (the current stable):**" in readme and
           "**1.1.18 \u2014 \u89e6\u63a7\u4e0e\u786c\u4ef6\u5f27\u7ebf\uff08\u5f53\u524d\u7a33\u5b9a\u7248\uff09\uff1a**" in readme_cn)
@@ -8743,8 +8756,8 @@ def t_round147():
     check("the help url launch names its refusals (the return check)",
           "(INT_PTR)ShellExecuteA(_viv_hwnd,NULL,url,NULL,NULL,SW_SHOWNORMAL) <= 32" in view)
     check("the round rides the live tree (1.1.16 build 114 at the promotion)",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     check("the changelog answers the review with its verdicts",
           "the second carpet review's asks meet the tree's" in changes and
           "fail-if-exists, and false overwrites" in changes)
@@ -8799,8 +8812,8 @@ def t_round148():
     changes = read("Changes.txt").decode("utf-8", errors="replace")
 
     check("the round is 1.1.16 build 114",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
     # 1. the hit test clips to the viewport the paint already clips to.
     body = body148(settings, "static int _viv_settings_hit_test(int x,int y)")
@@ -9260,11 +9273,11 @@ def t_parallel_eval_round128():
           '#define VERSION_MAJOR 1' in version and
           '#define VERSION_MINOR 1' in version and
           '#define VERSION_REVISION 19' in version and
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     top = changes.lstrip("\ufeff").split("\r\n")[0]
     check("the changelog top entry is the parallel evaluation round pre-release",
-          top == "Pre-release: Version 1.1.19-rc.1 (the recent-files menu round)", top)
+          top == "Pre-release: Version 1.1.19-rc.2 (the queue and flip round)", top)
 
 
 def t_default_app_honesty_round129():
@@ -9436,8 +9449,8 @@ def t_default_app_honesty_round129():
 
     # 6. THE VERSION
     check("the version is 1.1.18-rc.7 build 124 (the default-app honesty round)",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
 
 def t_toolbar_overflow():
@@ -9471,13 +9484,13 @@ def t_stable_promotion_round133():
     top = changes.lstrip("\ufeff").split("\r\n")[0]
 
     check("the version string carries the release identity (the exact identity)",
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
     check("the type field stays empty (the string is the identity)",
           '#define VERSION_TYPE ""' in version)
     check("the build rides the live tree (112 at the 1.1.16 promotion)",
-          "#define VERSION_BUILD 130" in version)
+          "#define VERSION_BUILD 131" in version)
     check("the changelog top entry is the stable round's own heading",
-          top == "Pre-release: Version 1.1.19-rc.1 (the recent-files menu round)", top)
+          top == "Pre-release: Version 1.1.19-rc.2 (the queue and flip round)", top)
     check("the readme twins promote the stable block",
           "**1.1.18 \u2014 the touch and hardware arc (the current stable):**" in readme and
           "**1.1.18 \u2014 \u89e6\u63a7\u4e0e\u786c\u4ef6\u5f27\u7ebf\uff08\u5f53\u524d\u7a33\u5b9a\u7248\uff09\uff1a**" in readme_cn)
@@ -9787,7 +9800,7 @@ def t_round136():
     check("the command case runs the pane's own stroke",
           "case VIV_ID_ANIMATION_FRAME_MINUS:" in view)
     check('the command count carries the seat',
-          "#define _VIV_COMMAND_COUNT\t161" in read("src/viv_state.h").decode("latin-1"))
+          "#define _VIV_COMMAND_COUNT\t164" in read("src/viv_state.h").decode("latin-1"))  # round-155: the flip pair and the queue seat ride the table (161 + 3)
 
     # 3. THE COUNTER IS BORN AT ITS CEILING.
     check("the layout measures the ceiling through the shared builder",
@@ -10075,13 +10088,13 @@ def t_round143():
 
     # 1. the version (the round's own face).
     check("version.h = 1.1.17.114 (the codeql hardening round)",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version and
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version and
           '#define VERSION_TYPE ""' in version)
 
     # 2. the changelog tops with the round.
     check("the changelog tops with the codeql hardening round",
-          changes.startswith("\ufeffPre-release: Version 1.1.19-rc.1"))
+          changes.startswith("\ufeffPre-release: Version 1.1.19-rc.2"))
 
     # 3. the five libwebp widenings, one by one (the alerts' exact sites).
     check("alpha_dec multiplies in the wide type (codeql #5)",
@@ -10140,13 +10153,13 @@ def t_round144():
 
     # 1. the version (the round's own face).
     check("version.h = 1.1.17.114 (the instruments round)",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version and
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version and
           '#define VERSION_TYPE ""' in version)
 
     # 2. the changelog tops with the round.
     check("the changelog tops with the instruments round",
-          changes.startswith("\ufeffPre-release: Version 1.1.19-rc.1"))
+          changes.startswith("\ufeffPre-release: Version 1.1.19-rc.2"))
 
     # 3. the menu suite's one bash call is a pure-python port now: no
     #    bash spawns anywhere in the suite, and the port's key lines
@@ -10251,13 +10264,13 @@ def t_round142():
 
     # 1. the version (the round's own face).
     check("version.h = 1.1.17.114 (the documentation round)",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version and
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version and
           '#define VERSION_TYPE ""' in version)
 
     # 2. the changelog: the round's section tops it and names its passengers.
     check("the changelog tops with the documentation round",
-          changes.startswith("\ufeffPre-release: Version 1.1.19-rc.1"))
+          changes.startswith("\ufeffPre-release: Version 1.1.19-rc.2"))
     check("the changelog names the passengers this release carries",
           "Version 1.1.16-rc.6 (the field feedback round II)" in changes and
           "Version 1.1.16-rc.7 (the default programs round)" in changes)
@@ -10370,12 +10383,12 @@ def t_round141():
     # 8. the version.
     version = read("src/version.h").decode("latin-1")
     check("version.h = 1.1.17.114 (the default programs round)",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version and
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version and
           '#define VERSION_TYPE ""' in version)
     changes = read("Changes.txt").decode("utf-8", errors="replace")
     check("the changelog tops with the default programs round",
-          changes.startswith("\ufeffPre-release: Version 1.1.19-rc.1"))
+          changes.startswith("\ufeffPre-release: Version 1.1.19-rc.2"))
     check("the changelog states the name-match contract",
           "applicationname must always match" in " ".join(changes.split()))
 
@@ -10480,7 +10493,7 @@ def t_round140():
     readme = read("README.md").decode("utf-8", errors="replace")
     readme_cn = read("README_CN.md").decode("utf-8", errors="replace")
     check("the changelog tops with the field feedback round II",
-          changes.lstrip("\ufeff").startswith("Pre-release: Version 1.1.19-rc.1"))
+          changes.lstrip("\ufeff").startswith("Pre-release: Version 1.1.19-rc.2"))
     check("the rc.6 one-liner retired with the 1.1.16 diet (the ledger keeps the arc)",
           "**1.1.16-rc.6 \u2014 the field feedback round II:**" not in readme and
           "**1.1.16-rc.6 \u2014 \u5b9e\u673a\u53cd\u9988\u8f6e II\uff1a**" not in readme_cn)
@@ -10536,8 +10549,8 @@ def t_round149():
     loch = read("src/localization.h").decode()
 
     check("the round is 1.1.16 build 114 (the re-release)",
-          '#define VERSION_BUILD 130' in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          '#define VERSION_BUILD 131' in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
     # 1. the scroll lattice: no row paints half-cut under the title.
     check("the lattice helper answers both directions",
@@ -10693,10 +10706,10 @@ def t_round145():
 
     # 1. the version (the round's own face).
     check("version.h = 1.1.18.128 (the pan repaint round)",
-          "#define VERSION_BUILD 130" in vh and
-          '#define VERSION_STRING "1.1.19-rc.1"' in vh)
+          "#define VERSION_BUILD 131" in vh and
+          '#define VERSION_STRING "1.1.19-rc.2"' in vh)
     check("the changelog tops with the pan repaint round",
-          changes.startswith("\ufeffPre-release: Version 1.1.19-rc.1"))
+          changes.startswith("\ufeffPre-release: Version 1.1.19-rc.2"))
 
     # 2. P0-1: the elevated relay only forwards words it can spell
     #    itself (the quote guard was dead - the tokenizer ate the
@@ -11039,8 +11052,8 @@ def t_failed_landing_title_round153():
     failure."""
     version = read("src/version.h").decode("latin-1")
     check("the version pins ride the current release (the failed-landing round sweeps them)",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
     load = read("src/viv_load.c").decode(errors="replace")
     check("the failed preload landing settles its title after the state lands",
@@ -11071,8 +11084,8 @@ def t_recent_menu_round154():
     hands the row its own index, the one thing the painter reads."""
     version = read("src/version.h").decode("latin-1")
     check("the version pins ride the current release (the recent-menu round sweeps them)",
-          "#define VERSION_BUILD 130" in version and
-          '#define VERSION_STRING "1.1.19-rc.1"' in version)
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
 
     viv = read("src/viv.c").decode("latin-1")
     check("the recent row alloc hands the painter the row's own recent index",
@@ -11089,6 +11102,62 @@ def t_recent_menu_round154():
           "count times over" in changes and
           "the wiring was right, the display was wrong" in changes and
           "row's own index as the recent_index" in changes)
+
+
+def t_queue_flip_round155():
+    """Guards for the queue and flip round (1.1.19-rc.2): the status bar's
+    xx/xx badge gains a popup with the whole playing set (filter, sort,
+    viewed dots, open-any-row), and edit grows the flip pair over the
+    rotation domain's full exif orientation state - the quarter turns
+    became a signed-permutation composition where the identity is no
+    work, the worker bakes the composed orientation, and a 180ms
+    ease-out animates the landing in both the gdi leg (setworldtransform
+    with a viewport-sized proxy) and the d3d legs (quad vertices)."""
+    version = read("src/version.h").decode("latin-1")
+    check("the version pins ride the current release (the queue and flip round sweeps them)",
+          "#define VERSION_BUILD 131" in version and
+          '#define VERSION_STRING "1.1.19-rc.2"' in version)
+
+    viv = read("src/viv.c").decode("latin-1")
+    queue = read("src/viv_queue.c").decode("latin-1")
+    chrome = read("src/viv_chrome.c").decode("latin-1")
+    props = read("voidImageViewer.files.props").decode("utf-8-sig", errors="replace")
+    check("the queue domain exists and is registered everywhere a domain must be",
+          os.path.exists("src/viv_queue.c") and os.path.exists("src/viv_queue.h") and
+          props.count('src\\viv_queue.c" />') == 1 and
+          "src/viv_queue.c" in read("build-zig/files.txt").decode())
+    check("the queue popup anchors at the status bar's index badge",
+          "_viv_queue_toggle_at(_viv_status_hwnd,&idx_rc);" in chrome and
+          "SB_GETRECT" in chrome)
+    check("the queue popup carries the class, the item cap and the leave tracking",
+          'L"voidImageViewer_QueuePopup"' in queue and
+          "_viv_queue_count >= _VIV_QUEUE_MAX_ITEMS" in queue and
+          "tme.dwFlags = TME_LEAVE;" in queue and
+          "TrackMouseEvent(&tme);" in queue)
+    check("the queue command and its default key ride the table",
+          "VIV_ID_VIEW_QUEUE,CONFIG_KEYFLAG_CTRL | CONFIG_KEYFLAG_SHIFT | 'Q'}," in viv and
+          "case VIV_ID_VIEW_QUEUE:" in read("src/viv_view.c").decode("latin-1"))
+    rot = read("src/viv_rotation.c").decode("latin-1")
+    check("the flip pair composes the exif orientation through signed permutations",
+          "_viv_rotation_pending = _viv_orient_compose(_viv_rotation_pending,op);" in rot and
+          "static int _viv_orient_compose(int cur,int op)" in rot and
+          "_viv_edit_flip(0);" in read("tests/repair/rotate_atomic.c").decode("latin-1"))
+    check("the landing animation is a short ease-out with a gpu leg",
+          "#define _VIV_ROTATION_ANIM_MS 180" in rot and
+          "case VIV_ID_ROTATION_ANIM_TIMER: _viv_rotation_anim_tick(); break;" in read("src/viv_wndproc.c").decode("latin-1") and
+          "_viv_rotation_anim_transform(&angle_deg,&sx,&sy);" in read("src/hwd3d.c").decode("latin-1"))
+    tb = read("src/viv_toolbar.c").decode("latin-1")
+    check("the toolbar carries the flip faces at thirteen items",
+          "#define _VIV_TOOLBAR_ITEM_COUNT 13" in tb and
+          "VIV_ID_EDIT_FLIP_HORIZONTAL,GLYPH_FLIP_H," in tb and
+          "VIV_ID_EDIT_FLIP_VERTICAL,GLYPH_FLIP_V," in tb)
+
+    changes = read("Changes.txt").decode("utf-8", errors="replace")
+    check("the changelog states the queue and flip round",
+          "the queue and flip round" in changes and
+          "viewed flags across a rebuild by name" in changes and
+          "setworldtransform with a viewport-sized proxy" in changes and
+          "carries three more" in changes)
 
 
 if __name__ == "__main__":
@@ -11203,6 +11272,7 @@ if __name__ == "__main__":
     t_residual_fix_round152()
     t_failed_landing_title_round153()
     t_recent_menu_round154()
+    t_queue_flip_round155()
     print()
     if failures:
         print(f"{len(failures)} FAILURE(S)")

@@ -666,7 +666,7 @@ void _viv_set_zoom_dialog(void)
 		0,
 		"EDIT",
 		"",
-		WS_CHILD|WS_VISIBLE|ES_NUMBER|ES_AUTOHSCROLL,
+		WS_CHILD|WS_VISIBLE|ES_NUMBER|ES_AUTOHSCROLL|ES_CENTER,
 		pane_rect.left + VIV_UI_SCALE(VIV_UI_GAP,os_logical_wide,96),pane_rect.top + 1,wide,(pane_rect.bottom - pane_rect.top) - 2,
 		_viv_toolbar_window(),0,os_hinstance,NULL);
 	
@@ -705,6 +705,8 @@ void _viv_set_zoom_dialog(void)
 		SendMessage(hwnd,WM_SETFONT,(WPARAM)hfont,0);
 	}
 	
+	_viv_zoom_edit_layout();
+
 	// the current percent as plain digits, selected: typing replaces.
 	string_printf(wbuf,"%d",_viv_zoom_percent());
 	SetWindowTextW(hwnd,wbuf);
@@ -718,6 +720,13 @@ void _viv_zoom_edit_layout(void)
 	RECT pane_rect;
 	int wide;
 	int pad;
+	int cell_high;
+	int edit_high;
+	int edit_top;
+	HDC hdc;
+	HFONT hfont;
+	HGDIOBJ old_font;
+	TEXTMETRICW tm;
 
 	if (!_viv_zoom_edit_hwnd) return;
 	if ((!_viv_toolbar_window()) || (!_viv_toolbar_zoom_cell(&pane_rect)))
@@ -732,7 +741,23 @@ void _viv_zoom_edit_layout(void)
 		_viv_zoom_edit_end(_viv_zoom_edit_hwnd,0);
 		return;
 	}
-	SetWindowPos(_viv_zoom_edit_hwnd,0,pane_rect.left + pad,pane_rect.top + 1,wide,pane_rect.bottom - pane_rect.top - 2,SWP_NOZORDER | SWP_NOACTIVATE);
+	cell_high = pane_rect.bottom - pane_rect.top - 2;
+	edit_high = cell_high;
+	hdc = GetDC(_viv_zoom_edit_hwnd);
+	if (hdc)
+	{
+		hfont = (HFONT)SendMessage(_viv_zoom_edit_hwnd,WM_GETFONT,0,0);
+		old_font = hfont ? SelectObject(hdc,hfont) : 0;
+		os_zero_memory(&tm,sizeof(tm));
+		if (GetTextMetricsW(hdc,&tm) && tm.tmHeight > 0 && tm.tmHeight + 2 < cell_high)
+		{
+			edit_high = tm.tmHeight + 2;
+		}
+		if (old_font) SelectObject(hdc,old_font);
+		ReleaseDC(_viv_zoom_edit_hwnd,hdc);
+	}
+	edit_top = pane_rect.top + 1 + ((cell_high - edit_high) / 2);
+	SetWindowPos(_viv_zoom_edit_hwnd,0,pane_rect.left + pad,edit_top,wide,edit_high,SWP_NOZORDER | SWP_NOACTIVATE);
 }
 void _viv_zoom_edit_refont(void)
 {

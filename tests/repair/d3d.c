@@ -57,6 +57,9 @@ int _viv_d3d_export_filled;
 static int _viv_d3d_init(HWND h){return 1;}
 static int _viv_d3d_texture_upload(HBITMAP h,DIBSECTION*d){_viv_d3d_last_hbitmap=h;return 1;}
 static void _viv_d3d_export_readback(void){_viv_d3d_export_filled=1;}
+static int _viv_rotation_anim_active(void){return 0;}
+static void _viv_rotation_anim_transform(float *a,float *sx,float *sy){*a=0;*sx=1;*sy=1;}
+static void _viv_sincosf(float deg,float *s,float *c){(void)deg;*s=0;*c=1;}
 /* PRODUCTION */
 int main(void){
  for(fault=0;fault<=8;fault++){

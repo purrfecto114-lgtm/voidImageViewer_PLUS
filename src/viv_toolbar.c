@@ -49,11 +49,11 @@
 #define _VIV_TOOLBAR_RADIUS VIV_UI_RADIUS // the hover face corner radius.
 
 // Keep the existing customization bits for navigation, fit, zoom and rotate.
-#define _VIV_TOOLBAR_ITEM_COUNT 11
+#define _VIV_TOOLBAR_ITEM_COUNT 13
 #define _VIV_TOOLBAR_GROUP_MAX 4
 #define _VIV_TOOLBAR_ITEM_PLAY 2
 #define _VIV_TOOLBAR_ITEM_ZOOM 7
-#define _VIV_TOOLBAR_ITEM_FULLSCREEN 10
+#define _VIV_TOOLBAR_ITEM_FULLSCREEN 12
 
 #define _VIV_TOOLBAR_TYPE_BUTTON 0
 #define _VIV_TOOLBAR_TYPE_SEP 1
@@ -82,6 +82,8 @@ static const _viv_toolbar_item_t _viv_toolbar_items[_VIV_TOOLBAR_ITEM_COUNT] =
 	{_VIV_TOOLBAR_TYPE_ZOOM,0,0,0,0,0,3},
 	{_VIV_TOOLBAR_TYPE_SEP,0,0,0,0,0,4},
 	{_VIV_TOOLBAR_TYPE_BUTTON,VIV_ID_EDIT_ROTATE_90,GLYPH_ROTATE_CW,GLYPH_ROTATE_CW,LOCALIZATION_ID_TOOLBAR_ROTATE,LOCALIZATION_ID_TOOLBAR_ROTATE,4},
+	{_VIV_TOOLBAR_TYPE_BUTTON,VIV_ID_EDIT_FLIP_HORIZONTAL,GLYPH_FLIP_H,GLYPH_FLIP_H,LOCALIZATION_ID_TOOLBAR_FLIP_HORIZONTAL,LOCALIZATION_ID_TOOLBAR_FLIP_HORIZONTAL,4},
+	{_VIV_TOOLBAR_TYPE_BUTTON,VIV_ID_EDIT_FLIP_VERTICAL,GLYPH_FLIP_V,GLYPH_FLIP_V,LOCALIZATION_ID_TOOLBAR_FLIP_VERTICAL,LOCALIZATION_ID_TOOLBAR_FLIP_VERTICAL,4},
 
 	{_VIV_TOOLBAR_TYPE_BUTTON,VIV_ID_VIEW_FULLSCREEN,GLYPH_FULLSCREEN,GLYPH_RESTORE,LOCALIZATION_ID_TOOLBAR_FULLSCREEN,LOCALIZATION_ID_TOOLBAR_EXIT_FULLSCREEN,0}
 };
@@ -243,7 +245,7 @@ static void _viv_toolbar_walk(void)
 {
 	// Preserve the on-screen order while reserving space for Fullscreen
 	// and adjacent-file navigation before secondary commands.
-	static const int priority[] = {_VIV_TOOLBAR_ITEM_FULLSCREEN,0,1,_VIV_TOOLBAR_ITEM_ZOOM,2,5,4,9};
+	static const int priority[] = {_VIV_TOOLBAR_ITEM_FULLSCREEN,0,1,_VIV_TOOLBAR_ITEM_ZOOM,2,5,4,9,10,11};
 	int itemi;
 	int target = _VIV_TOOLBAR_DIP_X(_VIV_TOOLBAR_TARGET);
 	int remaining;
@@ -787,9 +789,9 @@ static void _viv_toolbar_open_overflow(void)
 		if (!_viv_toolbar_item_overflow[itemi]) continue;
 		if (_viv_toolbar_items[itemi].type == _VIV_TOOLBAR_TYPE_ZOOM)
 		{
-			_viv_toolbar_overflow_row(menu,_VIV_TOOLBAR_ITEM_COUNT + 1,LOCALIZATION_ID_TOOLBAR_ZOOM_OUT_BUTTON,1);
-			_viv_toolbar_overflow_row(menu,_VIV_TOOLBAR_ITEM_COUNT + 2,LOCALIZATION_ID_ZOOM_SET,1);
-			_viv_toolbar_overflow_row(menu,_VIV_TOOLBAR_ITEM_COUNT + 3,LOCALIZATION_ID_TOOLBAR_ZOOM_IN_BUTTON,1);
+			_viv_toolbar_overflow_row(menu,_VIV_TOOLBAR_ITEM_COUNT + 1,LOCALIZATION_ID_TOOLBAR_ZOOM_OUT_BUTTON,_viv_toolbar_item_enabled[itemi]);
+			_viv_toolbar_overflow_row(menu,_VIV_TOOLBAR_ITEM_COUNT + 2,LOCALIZATION_ID_ZOOM_SET,_viv_toolbar_item_enabled[itemi]);
+			_viv_toolbar_overflow_row(menu,_VIV_TOOLBAR_ITEM_COUNT + 3,LOCALIZATION_ID_TOOLBAR_ZOOM_IN_BUTTON,_viv_toolbar_item_enabled[itemi]);
 		}
 		else
 		{
@@ -799,8 +801,13 @@ static void _viv_toolbar_open_overflow(void)
 	point.x = _viv_toolbar_wide;
 	point.y = _viv_toolbar_bar_high;
 	ClientToScreen(_viv_toolbar_hwnd,&point);
-	_viv_show_cursor();
-	choice = TrackPopupMenu(menu,TPM_RETURNCMD | TPM_RIGHTALIGN | TPM_RIGHTBUTTON,point.x,point.y,0,_viv_hwnd,0);
+	{
+		BYTE old_in_popup = _viv_in_popup_menu;
+		_viv_in_popup_menu = 1;
+		_viv_show_cursor();
+		choice = TrackPopupMenu(menu,TPM_RETURNCMD | TPM_RIGHTALIGN | TPM_RIGHTBUTTON,point.x,point.y,0,_viv_hwnd,0);
+		_viv_in_popup_menu = old_in_popup;
+	}
 	DestroyMenu(menu);
 	_viv_update_show_cursor();
 
@@ -1092,7 +1099,7 @@ static LRESULT CALLBACK _viv_toolbar_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARA
 				if (_viv_toolbar_more_hover || _viv_toolbar_more_pressed || _viv_toolbar_focus == _VIV_TOOLBAR_ITEM_COUNT)
 				{
 					SelectObject(hdc,_viv_toolbar_more_pressed ? _viv_toolbar_press_brush() : _viv_toolbar_hot_brush());
-					RoundRect(hdc,more.left,more.top,more.right,more.bottom,_viv_toolbar_radius * 2,_viv_toolbar_radius * 2);
+					RoundRect(hdc,more.left,(_viv_toolbar_bar_high - _VIV_TOOLBAR_DIP_Y(_VIV_TOOLBAR_TARGET)) / 2,more.right,(_viv_toolbar_bar_high + _VIV_TOOLBAR_DIP_Y(_VIV_TOOLBAR_TARGET)) / 2,_viv_toolbar_radius * 2,_viv_toolbar_radius * 2);
 				}
 				icon = glyphs_icon(GLYPH_MORE,_viv_toolbar_dark,size);
 				if (icon)
@@ -1350,16 +1357,13 @@ static LRESULT CALLBACK _viv_toolbar_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARA
 		
 		case WM_CTLCOLOREDIT:
 
-			// the in place zoom editor: the strip palette owns the colors so
-			// the field reads as part of the chrome, not a foreign control -
-			// the nav face and text token, the same pair the status pane's
-			// paint rode before the cluster gave the value this home. (the
-			// selection highlight stays the system color - the edit control
-			// offers no custom one; it lives only while the editor is open.)
-			SetBkColor((HDC)wParam,viv_theme_color(VIV_TK_CHROME));
+			// the in place zoom editor: match the zoom capsule's input
+			// surface so the open field blends into the capsule seamlessly
+			// in both light and dark modes.
+			SetBkColor((HDC)wParam,viv_theme_color(VIV_TK_INPUT));
 			SetTextColor((HDC)wParam,viv_theme_color(VIV_TK_TEXT));
 
-			return (LRESULT)viv_theme_brush(VIV_TK_CHROME);
+			return (LRESULT)viv_theme_brush(VIV_TK_INPUT);
 
 		case WM_SETCURSOR:
 		{
@@ -1762,6 +1766,8 @@ void _viv_toolbar_update_buttons(void)
 				break;
 			
 			case VIV_ID_EDIT_ROTATE_90:
+			case VIV_ID_EDIT_FLIP_HORIZONTAL:
+			case VIV_ID_EDIT_FLIP_VERTICAL:
 			
 				enable = has_image && _viv_rotation_ready();
 				break;

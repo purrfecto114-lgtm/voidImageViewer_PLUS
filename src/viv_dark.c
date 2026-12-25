@@ -891,8 +891,18 @@ INT_PTR _viv_dialog_dark_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lParam)
 			break;
 		}
 		
-		case WM_CTLCOLORSTATIC:
 		case WM_CTLCOLOREDIT:
+		{
+			if (_viv_is_dark())
+			{
+				SetTextColor((HDC)wParam,viv_theme_color(VIV_TK_TEXT));
+				SetBkColor((HDC)wParam,viv_theme_color(VIV_TK_INPUT));
+				return (INT_PTR)viv_theme_brush(VIV_TK_INPUT);
+			}
+			break;
+		}
+
+		case WM_CTLCOLORSTATIC:
 		case WM_CTLCOLORLISTBOX:
 		{
 			INT_PTR dark_reply;

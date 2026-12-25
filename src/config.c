@@ -83,6 +83,7 @@ BYTE config_frame_minus = 0; // show frame counter or remaining frames in status
 BYTE config_multiple_instances = 0; // all multiple instances or use a single instance.
 BYTE config_show_status = 1;
 BYTE config_show_controls = 1;
+BYTE config_show_queue = 0;
 BYTE config_show_zoom_controls = 0; // show the floating zoom controls. (off by default; the View menu or Settings turns it on)
 BYTE config_zoom_auto_hide = 1; // auto-hide the fullscreen zoom overlay when idle.
 // recent files mru: newest first, at most CONFIG_RECENT_FILE_COUNT entries.
@@ -259,6 +260,7 @@ static void _config_lanesafe_defaults_capture(void)
 	_CONFIG_LANESAFE_SLOT(config_multiple_instances);
 	_CONFIG_LANESAFE_SLOT(config_show_status);
 	_CONFIG_LANESAFE_SLOT(config_show_controls);
+	_CONFIG_LANESAFE_SLOT(config_show_queue);
 	_CONFIG_LANESAFE_SLOT(config_show_zoom_controls);
 	_CONFIG_LANESAFE_SLOT(config_zoom_auto_hide);
 	_CONFIG_LANESAFE_SLOT(config_recent_file_count);
@@ -379,6 +381,7 @@ void config_reset_settings_to_defaults(void)
 	_CONFIG_LANESAFE_RESTORE(config_multiple_instances);
 	_CONFIG_LANESAFE_RESTORE(config_show_status);
 	_CONFIG_LANESAFE_RESTORE(config_show_controls);
+	_CONFIG_LANESAFE_RESTORE(config_show_queue);
 	_CONFIG_LANESAFE_RESTORE(config_show_zoom_controls);
 	_CONFIG_LANESAFE_RESTORE(config_zoom_auto_hide);
 	_CONFIG_LANESAFE_RESTORE(config_recent_file_count);
@@ -989,6 +992,7 @@ static void _config_load_settings_by_location(const wchar_t *path,int is_root)
 		config_show_status = ini_get_int(ini,(const utf8_t *)"show_status",config_show_status);
 		config_pixel_info = ini_get_int(ini,(const utf8_t *)"statusbar_pixel_info",config_pixel_info);
 		config_show_controls = ini_get_int(ini,(const utf8_t *)"show_controls",config_show_controls);
+		config_show_queue = ini_get_int(ini,(const utf8_t *)"show_queue",config_show_queue);
 		// the standard layout is the default: the floating pill stays off
 		// until the View menu or the settings page turns it on (the
 		// touch-digitizer first-run default retired with rc.4).
@@ -1470,6 +1474,7 @@ static void _config_save_settings_by_location(const wchar_t *path,int is_root)
 			_config_write_int(h,"show_status",config_show_status);
 			_config_write_int(h,"statusbar_pixel_info",config_pixel_info);
 			_config_write_int(h,"show_controls",config_show_controls);
+			_config_write_int(h,"show_queue",config_show_queue);
 			_config_write_int(h,"show_zoom_controls",config_show_zoom_controls);
 			_config_write_int(h,"layout_migration",1);
 				_config_write_int(h,"zoom_auto_hide",config_zoom_auto_hide);

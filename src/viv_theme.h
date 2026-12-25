@@ -38,10 +38,10 @@
 #define VIV_THEME_ACCENT_COUNT	5
 
 // shared design units (dip; font sizes use half-dip units for 11.5).
-#define VIV_UI_RADIUS 6
+#define VIV_UI_RADIUS 8
 #define VIV_UI_PAD 8
 #define VIV_UI_GAP 4
-#define VIV_UI_STATUS_HIGH 26
+#define VIV_UI_STATUS_HIGH 28
 // the status panes' draw rect insets VIV_UI_PAD a side, so a pane sized to
 // exactly its measured text rides an exact fit - and gdi's draw-time layout
 // can disagree with the extent by a pixel, which fires DT_END_ELLIPSIS on

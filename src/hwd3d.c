@@ -23,6 +23,7 @@
 
 #include "viv.h"
 #include "hwd3d.h"
+#include "viv_rotation.h"
 #include "hwd3d_modern.h"
 #include <d3d9.h>
 
@@ -642,6 +643,24 @@ int _viv_hwd3d_render(HWND hwnd,HDC hdc,HBITMAP hbitmap,int dst_x,int dst_y,int 
 		verts[3].z = 0.0f;
 		verts[3].rhw = 1.0f;
 		
+		// Rotate quad vertices on GPU during rotation/flip animation.
+		if (_viv_rotation_anim_active())
+		{
+			float angle_deg,sx,sy,s,c,cx,cy;
+			int vi;
+			_viv_rotation_anim_transform(&angle_deg,&sx,&sy);
+			_viv_sincosf(angle_deg,&s,&c);
+			cx = x + w * 0.5f;
+			cy = y + h * 0.5f;
+			for (vi = 0; vi < 4; vi++)
+			{
+				float dx = (verts[vi].x - cx) * sx;
+				float dy = (verts[vi].y - cy) * sy;
+				verts[vi].x = cx + dx * c - dy * s;
+				verts[vi].y = cy + dx * s + dy * c;
+			}
+		}
+
 		// every frame this app builds is a top-down dib, and the sign
 		// that says so is unrecoverable through getobject - it answers
 		// the absolute height for both orientations (the wine test suite

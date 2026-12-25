@@ -202,6 +202,7 @@ extern BYTE config_frame_minus;
 extern BYTE config_multiple_instances;
 extern BYTE config_show_status;
 extern BYTE config_show_controls;
+extern BYTE config_show_queue;
 extern BYTE config_prevent_sleep;
 extern BYTE config_loop_animations_once;
 extern BYTE config_mouse_wheel_action;

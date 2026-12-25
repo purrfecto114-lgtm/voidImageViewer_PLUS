@@ -54,7 +54,10 @@ extern "C" {
 #define GLYPH_FULLSCREEN      16
 #define GLYPH_RESTORE         17
 #define GLYPH_MORE            18
-#define GLYPH_COUNT           19
+#define GLYPH_FLIP_H          19
+#define GLYPH_FLIP_V          20
+#define GLYPH_QUEUE           21
+#define GLYPH_COUNT           22
 
 // return the glyph icon at the requested size and theme. the icon is
 // owned by the glyphs cache: do not destroy it. building needs gdi+;

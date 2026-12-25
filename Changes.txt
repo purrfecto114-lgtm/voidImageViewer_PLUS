@@ -1,4 +1,55 @@
-﻿Pre-release: Version 1.1.19-rc.1 (the recent-files menu round)
+﻿Pre-release: Version 1.1.19-rc.2 (the queue and flip round)
+
+        the queue and flip round. two field asks land
+        at once, and both ride the status bar's own
+        seat.
+
+        the image queue: the xx/xx index badge in the
+        status bar is now a live seat - a click opens
+        a popup anchored above the badge with the
+        whole playing set: every file in the folder
+        (or every playlist entry), its number, its
+        size, a viewed dot, the current image's accent
+        bar and a progress track with the viewed
+        count. the popup filters to the unread with a
+        chip, cycles the sort with another (name,
+        size, date, created, path - it reads the same
+        config the navigation uses), scrolls with the
+        wheel and the thumb, opens any row, and hides
+        on esc, close or losing the foreground. the
+        data layer keeps the list honest: it rebuilds
+        only when the directory, the playlist or the
+        sort actually changed, and it carries the
+        viewed flags across a rebuild by name. the
+        queue rides view > layout with a checked
+        seat and ctrl+shift+q.
+
+        the flip pair: edit grows flip horizontal and
+        flip vertical. the rotation domain's quarter
+        turns became a full exif orientation state
+        composed through signed permutation
+        matrices - a flip is one composition, the
+        identity is no work at all, and the worker
+        bakes the composed orientation into the
+        temporary copy exactly as it baked the turns.
+
+        the round also animates the landing: a 180ms
+        cubic ease-out unwinds the oriented frame
+        back to identity - the gdi leg rides
+        setworldtransform with a viewport-sized proxy
+        dib when zoomed (o(viewport) pixels, never
+        the full frame), and the d3d legs rotate the
+        quad's own vertices. the toolbar grows the
+        two flip faces (13 items), the overflow's
+        zoom rows finally respect their enabled
+        state, and the mechanical pins sweep to
+        build 131: the queue domain joins the splice
+        manifest, the props and the zig list (106
+        units), the command table carries three more
+        seats (164), and the growth windows and the
+        chrome cap re-measure for the popup.
+
+Pre-release: Version 1.1.19-rc.1 (the recent-files menu round)
 
         the recent-files menu round. the field's report was a
         menu that lies: the recent-files submenu showed the

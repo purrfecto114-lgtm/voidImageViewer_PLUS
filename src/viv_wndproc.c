@@ -68,7 +68,7 @@ static BYTE _viv_is_animation_paint = 0;
 // cached background brush: one GDI allocation per color/theme change
 // instead of one per paint.
 HBRUSH _viv_background_hbrush = 0;
-static COLORREF _viv_background_hbrush_color = 0;
+COLORREF _viv_background_hbrush_color = 0;
 
 // shared by the shell drop path and the clipboard file-list paste:
 // queries the dropped names and rebuilds the playlist. the caller owns
@@ -1158,6 +1158,7 @@ static LRESULT _viv_on_wm_timer(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lParam)
 		case VIV_ID_ROTATION_TIMER:
 			_viv_rotation_poll();
 			break;
+		case VIV_ID_ROTATION_ANIM_TIMER: _viv_rotation_anim_tick(); break;
 
 		case VIV_ID_STATUS_TEMP_TEXT_TIMER:
 			_viv_status_set_temp_text(0);
@@ -2943,7 +2944,8 @@ static LRESULT _viv_on_wm_paint(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lParam)
 				// rebuilding the context only to refuse again would pay
 				// creation and teardown per repaint for a frame that can
 				// never succeed.
-				if (config_renderer != CONFIG_RENDERER_GDI &&
+				if ((!_viv_rotation_anim_active() || config_renderer == CONFIG_RENDERER_D3D9) &&
+				    config_renderer != CONFIG_RENDERER_GDI &&
 				    !_viv_hw_render_fallback)
 				{
 					if (_viv_gpu_render(config_renderer,hwnd,ps.hdc,render_hbitmap,
@@ -3024,15 +3026,12 @@ debug_printf("PAINT %d %d %d\n",_viv_frame_position,rw,rh);
 						
 						if (last_hbitmap)
 						{
-							if ((rw == mip_wide) && (rh == mip_high))
+							if ((_viv_rotation_anim_active()) && (paint_use_backbuffer))
+								_viv_rotation_anim_paint(paint_hdc,mem_hdc,rx,ry,rw,rh,mip_wide,mip_high,view_top,wide,high,brush_color);
+							else if ((rw == mip_wide) && (rh == mip_high))
 							{
-								if (BitBlt(paint_hdc,rx,ry + view_top,rw,rh,mem_hdc,0,0,SRCCOPY))
-								{
-								}
-								else
-								{
+								if (!BitBlt(paint_hdc,rx,ry + view_top,rw,rh,mem_hdc,0,0,SRCCOPY))
 									debug_printf("BitBlt failed %d\n",GetLastError());
-								}
 							}
 							else
 							{
@@ -3266,7 +3265,7 @@ debug_printf("PAINT %d %d %d\n",_viv_frame_position,rw,rh);
 					_viv_background_hbrush_color = brush_color;
 				}
 				
-				if (_viv_background_hbrush)
+				if ((_viv_background_hbrush) && !((frame_state_ok) && (_viv_rotation_anim_active()) && (paint_use_backbuffer)))
 				{
 					// the mat fill honors the update region: the animation tick and
 					// the scroll expose invalidate fractions of the client, and the

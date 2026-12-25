@@ -26,6 +26,7 @@
 #include "viv_state.h"
 #include "viv_view.h"
 #include "viv_rotation.h"
+#include "viv_queue.h"
 #include "viv_anim.h"
 #include "viv_chrome.h"
 #include "viv_dialogs.h"
@@ -694,6 +695,10 @@ void _viv_command_with_is_key_repeat(int command_id,int is_key_repeat)
 			_viv_update_frame();
 			break;
 
+		case VIV_ID_VIEW_QUEUE:
+			_viv_queue_toggle();
+			break;
+
 		case VIV_ID_VIEW_ZOOM_CONTROLS:
 			config_show_zoom_controls = !config_show_zoom_controls;
 			_viv_zoomui_update();
@@ -1245,6 +1250,14 @@ debug_printf("SWP %d %d %d %d\n",rect.left,rect.top,rect.right - rect.left,rect.
 			_viv_edit_rotate(0);
 			break;
 			
+		case VIV_ID_EDIT_FLIP_HORIZONTAL:
+			_viv_edit_flip(0);
+			break;
+
+		case VIV_ID_EDIT_FLIP_VERTICAL:
+			_viv_edit_flip(1);
+			break;
+
 		case VIV_ID_FILE_CLOSE:
 			_viv_blank();
 			break;

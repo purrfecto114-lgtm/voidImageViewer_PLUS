@@ -354,6 +354,44 @@ static const _glyphs_stroke_t _glyphs_more_strokes[] =
 	{0,4,0,&_glyphs_more_dots[0]}, {0,4,0,&_glyphs_more_dots[1]}, {0,4,0,&_glyphs_more_dots[2]}
 };
 
+// flip horizontal: vertical mirror axis with left and right opposing triangles.
+static const _glyphs_point_t _glyphs_flip_h_axis[] = { {24,8},{24,40} };
+static const _glyphs_point_t _glyphs_flip_h_left[] = { {18,15},{9,24},{18,33},{18,15} };
+static const _glyphs_point_t _glyphs_flip_h_right[] = { {30,15},{39,24},{30,33},{30,15} };
+static const _glyphs_stroke_t _glyphs_flip_h_strokes[] =
+{
+	{2,4,_glyphs_flip_h_axis},
+	{4,4,_glyphs_flip_h_left},
+	{4,4,_glyphs_flip_h_right}
+};
+
+// flip vertical: horizontal mirror axis with top and bottom opposing triangles.
+static const _glyphs_point_t _glyphs_flip_v_axis[] = { {8,24},{40,24} };
+static const _glyphs_point_t _glyphs_flip_v_top[] = { {15,18},{24,9},{33,18},{15,18} };
+static const _glyphs_point_t _glyphs_flip_v_bottom[] = { {15,30},{24,39},{33,30},{15,30} };
+static const _glyphs_stroke_t _glyphs_flip_v_strokes[] =
+{
+	{2,4,_glyphs_flip_v_axis},
+	{4,4,_glyphs_flip_v_top},
+	{4,4,_glyphs_flip_v_bottom}
+};
+
+static const _glyphs_point_t _glyphs_queue_d1[] = { {9,14},{11,14} };
+static const _glyphs_point_t _glyphs_queue_d2[] = { {9,24},{11,24} };
+static const _glyphs_point_t _glyphs_queue_d3[] = { {9,34},{11,34} };
+static const _glyphs_point_t _glyphs_queue_l1[] = { {17,14},{39,14} };
+static const _glyphs_point_t _glyphs_queue_l2[] = { {17,24},{39,24} };
+static const _glyphs_point_t _glyphs_queue_l3[] = { {17,34},{39,34} };
+static const _glyphs_stroke_t _glyphs_queue_strokes[] =
+{
+	{2,4,_glyphs_queue_d1},
+	{2,4,_glyphs_queue_d2},
+	{2,4,_glyphs_queue_d3},
+	{2,4,_glyphs_queue_l1},
+	{2,4,_glyphs_queue_l2},
+	{2,4,_glyphs_queue_l3}
+};
+
 static const _glyphs_glyph_t _glyphs_table[GLYPH_COUNT] =
 {
 	{2,_glyphs_prev_strokes},
@@ -374,7 +412,10 @@ static const _glyphs_glyph_t _glyphs_table[GLYPH_COUNT] =
 	{8,_glyphs_gamepad_strokes},
 	{4,_glyphs_fullscreen_strokes},
 	{4,_glyphs_restore_strokes},
-	{3,_glyphs_more_strokes}
+	{3,_glyphs_more_strokes},
+	{3,_glyphs_flip_h_strokes},
+	{3,_glyphs_flip_v_strokes},
+	{6,_glyphs_queue_strokes}
 };
 
 // resolve the gdi+ flat api table. gdi+ must have been started before

@@ -233,6 +233,8 @@ void _viv_check_menus(HMENU hmenu)
 
 	EnableMenuItem(hmenu,VIV_ID_EDIT_ROTATE_270,_viv_rotation_ready() ? MF_ENABLED : MF_GRAYED);
 	EnableMenuItem(hmenu,VIV_ID_EDIT_ROTATE_90,_viv_rotation_ready() ? MF_ENABLED : MF_GRAYED);
+	EnableMenuItem(hmenu,VIV_ID_EDIT_FLIP_HORIZONTAL,_viv_rotation_ready() ? MF_ENABLED : MF_GRAYED);
+	EnableMenuItem(hmenu,VIV_ID_EDIT_FLIP_VERTICAL,_viv_rotation_ready() ? MF_ENABLED : MF_GRAYED);
 	// rc.7: the no-image gate widens - zoom, window sizing, refresh,
 	// the slideshow family and the animation family all act on an
 	// image (the toolbar and the pill already carried this per button).
@@ -282,6 +284,7 @@ void _viv_check_menus(HMENU hmenu)
 	CheckMenuItem(hmenu,VIV_ID_VIEW_THICKFRAME,config_show_thickframe ? MF_CHECKED : MF_UNCHECKED);
 	CheckMenuItem(hmenu,VIV_ID_VIEW_MENU,config_show_menu ? MF_CHECKED : MF_UNCHECKED);
 	CheckMenuItem(hmenu,VIV_ID_VIEW_CONTROLS,config_show_controls ? MF_CHECKED : MF_UNCHECKED);
+	CheckMenuItem(hmenu,VIV_ID_VIEW_QUEUE,config_show_queue ? MF_CHECKED : MF_UNCHECKED);
 	CheckMenuItem(hmenu,VIV_ID_VIEW_ZOOM_CONTROLS,config_show_zoom_controls ? MF_CHECKED : MF_UNCHECKED);
 	CheckMenuItem(hmenu,VIV_ID_VIEW_ZOOM_AUTO_HIDE,config_zoom_auto_hide ? MF_CHECKED : MF_UNCHECKED);
 	CheckMenuItem(hmenu,VIV_ID_VIEW_BACKDROP_FOLLOW,config_backdrop_mode == CONFIG_BACKDROP_MODE_FOLLOW ? (MF_CHECKED|MFT_RADIOCHECK) : (MF_UNCHECKED|MFT_RADIOCHECK));

@@ -375,12 +375,11 @@ static void _viv_msgbox_draw_button(HDC hdc,int index)
 	SetBkMode(hdc,TRANSPARENT);
 	SetTextColor(hdc,text);
 
-	if (_viv_msgbox_font)
 	{
-		SelectObject(hdc,_viv_msgbox_font);
+		HGDIOBJ old_font = _viv_msgbox_font ? SelectObject(hdc,_viv_msgbox_font) : 0;
+		DrawTextW(hdc,_viv_msgbox_button_text(index),-1,&rect,DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+		if (old_font) SelectObject(hdc,old_font);
 	}
-
-	DrawTextW(hdc,_viv_msgbox_button_text(index),-1,&rect,DT_SINGLELINE | DT_CENTER | DT_VCENTER);
 }
 
 static void _viv_msgbox_draw_icon(HDC hdc,int x,int y,int size)

@@ -66,8 +66,8 @@ int main(void)
         _viv_toolbar_item_label_wide[i] = _viv_toolbar_item_wide[i] =
             type == _VIV_TOOLBAR_TYPE_SEP ? 20 : type == _VIV_TOOLBAR_TYPE_ZOOM ? 500 : 295;
     }
-    /* 2304 physical px restored on a 4K screen, 864 px reserved for menu roots. */
-    _viv_toolbar_wide = 1440;
+    /* 2584 physical px restored on a 4K screen, 864 px reserved for menu roots. */
+    _viv_toolbar_wide = 1720;
     _viv_toolbar_walk();
     for (i=0; i<_VIV_TOOLBAR_ITEM_COUNT; i++) {
         if (_viv_toolbar_items[i].type != _VIV_TOOLBAR_TYPE_SEP)

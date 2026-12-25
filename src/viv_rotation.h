@@ -24,11 +24,18 @@
 #define VIV_ROTATION_H
 
 void _viv_edit_rotate(int counterclockwise);
+void _viv_edit_flip(int vertical);
 int _viv_rotation_active(void);
 int _viv_rotation_busy(void);
 void _viv_rotation_poll(void);
 void _viv_rotation_shutdown(void);
 int _viv_rotation_ready(void);
 void _viv_rotation_clear(void);
+int _viv_rotation_anim_active(void);
+void _viv_rotation_anim_tick(void);
+void _viv_rotation_anim_transform(float *pangle_deg,float *psx,float *psy);
+void _viv_sincosf(float deg,float *psin,float *pcos);
+void _viv_rotation_anim_paint(HDC dst_hdc,HDC src_hdc,int rx,int ry,int rw,int rh,int sw,int sh,int view_top,int wide,int high,COLORREF brush_color);
+void _viv_rotation_anim_stop(void);
 
 #endif

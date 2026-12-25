@@ -164,11 +164,14 @@ def production(suite):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suites", nargs="*", choices=["mru", "gesture", "memory", "ini"])
+    parser.add_argument("suites", nargs="*", help="suites to run (mru, gesture, memory, ini)")
     parser.add_argument("--sanitize", action="store_true", help="enable undefined-behavior sanitizer")
     parser.add_argument("--mru-case", choices=["rename", "load"], help="run one MRU scenario group")
     parser.add_argument("--gesture-case", choices=["policy", "zoom", "zero", "begin", "closestart", "pan_to_pinch", "touch", "wheel", "bounds", "pan_paint", "animation"], help="run one input scenario group")
     args = parser.parse_args()
+    for s in args.suites:
+        if s not in ("mru", "gesture", "memory", "ini"):
+            parser.error(f"invalid choice: {s!r}")
     failed = 0
     with tempfile.TemporaryDirectory(prefix="viv-native-") as directory:
         for suite in args.suites or ["mru", "gesture", "memory", "ini"]:

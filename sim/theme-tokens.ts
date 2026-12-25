@@ -41,24 +41,24 @@ export const ACCENTS: Accent[] = [
 ];
 
 export const DARK_TOKENS: Record<string, string> = {
-  "VIV_TK_FACE": "#232328",
-  "VIV_TK_NAV_FACE": "#16161b",
-  "VIV_TK_CHROME": "#303038",
-  "VIV_TK_CHROME_LINE": "#3a3a40",
-  "VIV_TK_CHROME_MUTED": "#707070",
-  "VIV_TK_FRAME": "#24242c",
-  "VIV_TK_INPUT": "#2a2a2f",
-  "VIV_TK_LINE": "#3a3a40",
-  "VIV_TK_HOVER": "#45454e",
-  "VIV_TK_DOWN": "#585862",
-  "VIV_TK_TEXT": "#e8e8ea",
-  "VIV_TK_TEXT2": "#9a9aa0",
-  "VIV_TK_TEXTOFF": "#6a6a70",
+  "VIV_TK_FACE": "#1e1e24",
+  "VIV_TK_NAV_FACE": "#141418",
+  "VIV_TK_CHROME": "#25252c",
+  "VIV_TK_CHROME_LINE": "#34343d",
+  "VIV_TK_CHROME_MUTED": "#787882",
+  "VIV_TK_FRAME": "#18181d",
+  "VIV_TK_INPUT": "#2a2a32",
+  "VIV_TK_LINE": "#3e3e48",
+  "VIV_TK_HOVER": "#40404c",
+  "VIV_TK_DOWN": "#545464",
+  "VIV_TK_TEXT": "#f0f0f3",
+  "VIV_TK_TEXT2": "#a4a4ae",
+  "VIV_TK_TEXTOFF": "#686872",
   "VIV_TK_ACCENT": "#000000",
   "VIV_TK_ACCENT_HOT": "#000000",
   "VIV_TK_ACCENT_DOWN": "#000000",
   "VIV_TK_ON_ACCENT": "#ffffff",
-  "VIV_TK_LINK": "#9bc7ff"
+  "VIV_TK_LINK": "#8cc2ff"
 };
 export const LIGHT_TOKENS: Record<string, string> = {
   "VIV_TK_FACE": "sys:COLOR_BTNFACE",

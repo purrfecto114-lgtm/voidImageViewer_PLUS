@@ -135,6 +135,12 @@ static void _viv_update_src_pixel(int force,int status) {}
 static void _viv_status_update(void) {}
 static BOOL InvalidateRect(HWND h,const void *r,BOOL erase) { return TRUE; }
 static void _viv_hw_release_image(void) { assert(!released || rotations>released); released++; }
+static int anim_begins,anim_stops,toolbar_updates,zoomui_updates;
+static void _viv_get_render_size(int *pw,int *ph) { *pw=_viv_slot_current.image_wide; *ph=_viv_slot_current.image_high; }
+static void _viv_toolbar_update_buttons(void) { toolbar_updates++; }
+static void _viv_zoomui_update(void) { zoomui_updates++; }
+static void _viv_rotation_anim_begin(int o,int old_rw,int new_rh) { (void)o; (void)old_rw; (void)new_rh; anim_begins++; }
+static void _viv_rotation_anim_stop(void) { anim_stops++; }
 
 #define GetObject rotation_get_object
 static int rotation_get_object(HBITMAP bitmap,int size,void *out) {
@@ -175,7 +181,7 @@ static void reset(void) {
     assert(!thread.open && !timer && !worker && !_viv_rotation_busy());
     for (int i=0; i<next_file; i++) assert(!files[i].open);
     memset(files,0,sizeof(files));
-    next_file=dialogs=deleted=rotations=snapshots=released=thread_started=cleared=0;
+    next_file=dialogs=deleted=rotations=snapshots=released=thread_started=cleared=anim_begins=anim_stops=toolbar_updates=zoomui_updates=0;
     fault=NONE;
     set_image(L"image.jpg");
 }
@@ -287,6 +293,23 @@ int main(void) {
     finish_worker();
     _viv_rotation_poll();
     assert(released==1 && orientation==8 && snapshots==2 && !_viv_rotation_busy());
+    reset();
+
+    _viv_edit_flip(0);
+    _viv_edit_flip(0);
+    finish_worker();
+    _viv_rotation_poll();
+    assert(!_viv_rotation_busy() && !_viv_rotation_active() && !rotations && !snapshots);
+    reset();
+
+    _viv_edit_rotate(0);
+    _viv_edit_flip(0);
+    finish_worker();
+    _viv_rotation_poll();
+    assert(_viv_rotation_busy() && thread_started==2);
+    finish_worker();
+    _viv_rotation_poll();
+    assert(orientation==5 && rotations==1 && anim_begins==1 && toolbar_updates==1 && zoomui_updates==1);
     reset();
 
     _viv_edit_rotate(0);

@@ -103,7 +103,7 @@
 
 #define _VIV_OPTIONS_PAGE_COUNT	3
 
-#define _VIV_COMMAND_COUNT	161
+#define _VIV_COMMAND_COUNT	164
 
 #define _VIV_ASSOCIATION_COUNT	19
 
@@ -462,6 +462,7 @@ extern int _viv_recent_save_dirty;
 extern HDC _viv_paint_hdc;
 // created lazily in the wndproc WM_PAINT handler, released in _viv_kill.
 extern HBRUSH _viv_background_hbrush;
+extern COLORREF _viv_background_hbrush_color;
 extern HBRUSH _viv_dialog_dark_hbrush;
 extern HBRUSH _viv_dark_chrome_hbrushes[4];
 extern HBRUSH _viv_about_light_hbrushes[2];
