@@ -1,4 +1,31 @@
-﻿Pre-release: Version 1.1.19-rc.2 (the queue and flip round)
+﻿Pre-release: Version 1.1.19-rc.3 (the rc2 field fixes round)
+
+        the field's two rc2 reports land as one
+        small round, and both fixes ride seats the
+        queue and flip round grew.
+
+        the zoom strip's percent cell gains the
+        toolbar's own recessed capsule: the layered
+        pass draws the input-fill stadium with its
+        line stroke before the buttons, the classic
+        path draws the same capsule with a
+        roundrect, and the readout keeps its seat
+        in every theme. the layered content pass
+        now carries the gdip-set alpha across the
+        gdi redraw through a saved alpha map - the
+        strip's own transparency no longer
+        flattens under the content draw.
+
+        the settings dialog's footer sheds sixteen
+        dip per button (140 to 124): the apply,
+        cancel and ok row keeps its gaps and its
+        right edge with room to spare.
+
+        the tree rides 1.1.19-rc.3 build 132 with
+        the changelog's top section and every
+        mechanical pin swept.
+
+Pre-release: Version 1.1.19-rc.2 (the queue and flip round)
 
         the queue and flip round. two field asks land
         at once, and both ride the status bar's own

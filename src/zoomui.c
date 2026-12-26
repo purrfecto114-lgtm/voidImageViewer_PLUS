@@ -1968,8 +1968,7 @@ static void _zoomui_draw_separator(HDC hdc)
 	DeleteObject(brush);
 }
 
-// Draw the same percentage readout as the toolbar, centered in
-// the cell. no fill, no border, no hover: the cell is a readout.
+// Draw the zoom percentage readout centered inside its recessed capsule.
 static void _zoomui_draw_percent(HDC hdc,const RECT *rect)
 {
 	wchar_t wbuf[STRING_SIZE];
@@ -2191,7 +2190,11 @@ static void _zoomui_render_layered(void)
 
 		for(i=0;i<_ZOOMUI_CELL_COUNT;i++)
 		{
-			if (_zoomui_is_button_cell(i))
+			if (i == _ZOOMUI_CELL_PCT)
+			{
+				_zoomui_gdip_stadium(graphics,&_zoomui_cell_rects[i],viv_theme_color(VIV_TK_INPUT),viv_theme_color(VIV_TK_LINE));
+			}
+			else if (_zoomui_is_button_cell(i))
 			{
 				int is_pressed;
 				int is_disabled;
@@ -2207,6 +2210,23 @@ static void _zoomui_render_layered(void)
 
 		os_GdipDeleteGraphics(graphics);
 	}
+
+	{
+		SIZE_T px_count = (SIZE_T)_zoomui_dib_wide * (SIZE_T)_zoomui_dib_high;
+		unsigned char *alpha_map = 0;
+
+		if (px_count > 0)
+		{
+			alpha_map = (unsigned char *)mem_alloc(px_count);
+			if (alpha_map)
+			{
+				SIZE_T k;
+				for(k=0;k<px_count;k++)
+				{
+					alpha_map[k] = _zoomui_dib_bits[k * 4 + 3];
+				}
+			}
+		}
 
 	for(i=0;i<_ZOOMUI_CELL_COUNT;i++)
 	{
@@ -2230,6 +2250,20 @@ static void _zoomui_render_layered(void)
 			is_hot = (_zoomui_hot_index == i) ? 1 : 0;
 
 			_zoomui_draw_button_content(_zoomui_mem_hdc,&_zoomui_cell_rects[i],i,is_pressed,is_disabled,is_hot,has_focus);
+		}
+	}
+
+		if (alpha_map)
+		{
+			SIZE_T k;
+			for(k=0;k<px_count;k++)
+			{
+				if (alpha_map[k])
+				{
+					_zoomui_dib_bits[k * 4 + 3] = alpha_map[k];
+				}
+			}
+			mem_free(alpha_map);
 		}
 	}
 
@@ -2779,6 +2813,17 @@ static LRESULT CALLBACK _zoomui_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lPa
 					else
 					if (i == _ZOOMUI_CELL_PCT)
 					{
+						HBRUSH pbrush = CreateSolidBrush(viv_theme_color(VIV_TK_INPUT));
+						HPEN ppen = CreatePen(PS_SOLID,1,viv_theme_color(VIV_TK_LINE));
+						HGDIOBJ old_pbrush = SelectObject(hdc,pbrush);
+						HPEN old_ppen = SelectObject(hdc,ppen);
+						int pcorner = VIV_UI_SCALE(VIV_UI_RADIUS * 2,os_logical_high,96);
+						if (pcorner < 2) pcorner = 2;
+						RoundRect(hdc,_zoomui_cell_rects[i].left,_zoomui_cell_rects[i].top,_zoomui_cell_rects[i].right,_zoomui_cell_rects[i].bottom,pcorner,pcorner);
+						SelectObject(hdc,old_pbrush);
+						SelectObject(hdc,old_ppen);
+						DeleteObject(ppen);
+						DeleteObject(pbrush);
 						_zoomui_draw_percent(hdc,&_zoomui_cell_rects[i]);
 					}
 					else
