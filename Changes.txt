@@ -1,4 +1,47 @@
-﻿Pre-release: Version 1.1.19-rc.3 (the rc2 field fixes round)
+﻿Pre-release: Version 1.1.19-rc.4 (the touch, budget and long path round)
+
+        the round gives the tree three answers the
+        field kept asking for - the touch, the
+        budget and the long path - and one honest
+        contract for a frame that cannot be drawn.
+
+        the touch: one set of gesture constants now
+        answers for the canvas, the queue popup and
+        the settings pages - the winuser.h ids live
+        in os.h with the flags they travel with, and
+        every surface claims its pan from the same
+        named values. the queue popup takes a one
+        finger pan with the system's inertia, and
+        the mouse drag scrolls it too: six dips of
+        travel turn a press into a scroll, and the
+        popup hands the mouse capture back when it
+        hides instead of swallowing the next click.
+        the rotation's landing animation rides a
+        config switch now (on by default), so a user
+        who wants the frame to land at once can say
+        so.
+
+        the budget: the working set prices the file
+        the loader still holds beside the canvas, so
+        a big file next to a big picture is refused on
+        the real number and not on the canvas alone.
+        the big canvas allocations ask for a try
+        rather than a fatal: a refused allocation is
+        a failed load, not a dead process. a frame
+        that could not be composited is skipped and
+        the animation carries on; only a first frame
+        that never lands fails the load.
+
+        the long path: the extended path builder
+        spells the unc form out, so a share long
+        enough to need the prefix gets it the unc
+        way and not the drive way.
+
+        the tree rides 1.1.19-rc.4 build 133 with
+        the changelog's top section and every
+        mechanical pin swept.
+
+Pre-release: Version 1.1.19-rc.3 (the rc2 field fixes round)
 
         the field's two rc2 reports land as one
         small round, and both fixes ride seats the
