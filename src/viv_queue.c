@@ -63,6 +63,12 @@ static int _viv_queue_current_index = -1;
 static int _viv_queue_current_view_index = -1;
 static int _viv_queue_viewed_count = 0;
 static int _viv_queue_scroll_y = 0;
+static int _viv_queue_touch_last_y = 0;
+static BYTE _viv_queue_touch_have = 0;
+static BYTE _viv_queue_drag_active = 0;
+static BYTE _viv_queue_drag_moved = 0;
+static int _viv_queue_drag_start_y = 0;
+static int _viv_queue_drag_last_y = 0;
 static int _viv_queue_hover_index = -1;
 static int _viv_queue_hover_ctl = _VIV_QUEUE_HIT_NONE;
 static int _viv_queue_tracking_mouse = 0;
@@ -926,6 +932,99 @@ static void _viv_queue_paint(HWND hwnd,HDC hdc_screen)
 	DeleteDC(hdc);
 }
 
+static void _viv_queue_touch_reset(void)
+{
+	if (_viv_queue_drag_active)
+	{
+		// the drag owns the mouse capture: the popup can hide (or lose
+		// the foreground) in the middle of it, and a hidden popup that
+		// still holds the capture swallows the next mouse-up.
+		ReleaseCapture();
+	}
+
+	_viv_queue_touch_last_y = 0;
+	_viv_queue_touch_have = 0;
+	_viv_queue_drag_active = 0;
+	_viv_queue_drag_moved = 0;
+}
+
+static int _viv_queue_on_gesture(HWND hwnd,void *gesture_info_handle)
+{
+	os_GestureInfo_t gesture_info;
+	DWORD flags;
+	int y;
+
+	if ((!os_GetGestureInfo) || (!gesture_info_handle))
+	{
+		return 0;
+	}
+
+	os_zero_memory(&gesture_info,sizeof(gesture_info));
+	gesture_info.cbSize = sizeof(gesture_info);
+
+	if (!os_GetGestureInfo(gesture_info_handle,&gesture_info))
+	{
+		return 0;
+	}
+
+	flags = gesture_info.dwFlags;
+	y = (int)gesture_info.ptsLocation.y;
+
+	switch(gesture_info.dwID)
+	{
+		case 1: // GID_BEGIN
+		case 2: // GID_END
+			_viv_queue_touch_reset();
+			return 0;
+
+		case 4: // GID_PAN (single-finger vertical pan with inertia)
+		{
+			if (_viv_queue_max_scroll() <= 0)
+			{
+				_viv_queue_touch_reset();
+				return 0;
+			}
+
+			if (flags & 0x01) // GF_BEGIN
+			{
+				_viv_queue_touch_last_y = y;
+				_viv_queue_touch_have = 1;
+			}
+			else
+			if (_viv_queue_touch_have)
+			{
+				int dy;
+
+				dy = y - _viv_queue_touch_last_y;
+				_viv_queue_touch_last_y = y;
+
+				if (dy)
+				{
+					_viv_queue_scroll_y -= dy;
+					_viv_queue_clamp_scroll();
+					InvalidateRect(hwnd,0,FALSE);
+				}
+			}
+
+			if (flags & 0x04) // GF_END
+			{
+				_viv_queue_touch_reset();
+			}
+			break;
+		}
+
+		default:
+			return 0;
+	}
+
+	if (os_CloseGestureInfoHandle)
+	{
+		os_CloseGestureInfoHandle(gesture_info_handle);
+	}
+
+	return 1;
+}
+
 static LRESULT CALLBACK _viv_queue_wndproc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lParam)
 {
 	switch(msg)
@@ -944,6 +1043,7 @@ static LRESULT CALLBACK _viv_queue_wndproc(HWND hwnd,UINT msg,WPARAM wParam,LPAR
 		case WM_ACTIVATE:
 			if (LOWORD(wParam) == WA_INACTIVE && _viv_queue_visible)
 			{
+				_viv_queue_touch_reset();
 				_viv_queue_hide();
 				return 0;
 			}
@@ -962,6 +1062,46 @@ static LRESULT CALLBACK _viv_queue_wndproc(HWND hwnd,UINT msg,WPARAM wParam,LPAR
 			_viv_queue_clamp_scroll();
 			InvalidateRect(hwnd,0,FALSE);
 			return 0;
+
+		case WM_GESTURENOTIFY:
+		{
+			os_GestureConfig_t gesture_configs[1];
+
+			if (_viv_queue_max_scroll() <= 0)
+			{
+				_viv_queue_touch_reset();
+				if (os_SetGestureConfig)
+				{
+					gesture_configs[0].dwID = _VIV_GID_PAN;
+					gesture_configs[0].dwWant = 0;
+					gesture_configs[0].dwBlock = _VIV_GC_PAN;
+					os_SetGestureConfig(hwnd,0,1,gesture_configs,sizeof(os_GestureConfig_t));
+				}
+			}
+			else
+			if (os_SetGestureConfig)
+			{
+				gesture_configs[0].dwID = _VIV_GID_PAN;
+				gesture_configs[0].dwWant = _VIV_GC_PAN | _VIV_GC_PAN_SINGLE_VERT | _VIV_GC_PAN_INERTIA;
+				gesture_configs[0].dwBlock = _VIV_GC_PAN_SINGLE_HORZ | _VIV_GC_PAN_GUTTER;
+				os_SetGestureConfig(hwnd,0,1,gesture_configs,sizeof(os_GestureConfig_t));
+			}
+			break;
+		}
+
+		case WM_GESTURE:
+		{
+			if ((lParam) && (_viv_queue_on_gesture(hwnd,(void *)lParam)))
+			{
+				return 0;
+			}
+			break;
+		}
+
+		case WM_TABLET_QUERYSYSTEMGESTURESTATUS:
+			// the press-and-hold wait circle and the flick navigation
+			// both fight the queue's own touch scroll.
+			return _VIV_TABLET_DISABLE_PRESSANDHOLD | _VIV_TABLET_DISABLE_FLICKS;
 
 		case WM_MOUSEWHEEL:
 		{
@@ -982,6 +1122,37 @@ static LRESULT CALLBACK _viv_queue_wndproc(HWND hwnd,UINT msg,WPARAM wParam,LPAR
 			int row_h = _viv_queue_scale(_VIV_QUEUE_ROW_HIGH);
 			int new_ctl = _VIV_QUEUE_HIT_NONE;
 			int new_hover = -1;
+
+			if (_viv_queue_drag_active)
+			{
+				int cur_y;
+				int dy;
+				cur_y = (short)HIWORD(lParam);
+				if (!_viv_queue_drag_moved)
+				{
+					int drag_delta = cur_y - _viv_queue_drag_start_y;
+					int drag_threshold = _viv_queue_scale(6);
+
+					if ((drag_delta >= drag_threshold) || (drag_delta <= -drag_threshold))
+					{
+						_viv_queue_drag_moved = 1;
+					}
+				}
+				if (_viv_queue_drag_moved)
+				{
+					dy = cur_y - _viv_queue_drag_last_y;
+					_viv_queue_drag_last_y = cur_y;
+					if (dy)
+					{
+						_viv_queue_scroll_y -= dy;
+						_viv_queue_clamp_scroll();
+						InvalidateRect(hwnd,0,FALSE);
+					}
+					return 0;
+				}
+				_viv_queue_drag_last_y = cur_y;
+				return 0;
+			}
 
 			if (!_viv_queue_tracking_mouse)
 			{
@@ -1056,6 +1227,8 @@ static LRESULT CALLBACK _viv_queue_wndproc(HWND hwnd,UINT msg,WPARAM wParam,LPAR
 			int header_h = _viv_queue_scale(_VIV_QUEUE_HEADER_HIGH);
 			int row_h = _viv_queue_scale(_VIV_QUEUE_ROW_HIGH);
 
+			_viv_queue_touch_reset();
+
 			pt.x = (short)LOWORD(lParam);
 			pt.y = (short)HIWORD(lParam);
 			GetClientRect(hwnd,&client);
@@ -1093,19 +1266,71 @@ static LRESULT CALLBACK _viv_queue_wndproc(HWND hwnd,UINT msg,WPARAM wParam,LPAR
 
 			if (pt.y >= header_h)
 			{
-				int vi = (pt.y - header_h + _viv_queue_scroll_y) / row_h;
-				if (vi >= 0 && vi < _viv_queue_view_count)
+				if (_viv_queue_max_scroll() > 0)
 				{
-					int idx = _viv_queue_view_indices[vi];
-					WIN32_FIND_DATA target;
-					os_copy_memory(&target,&_viv_queue_items[idx].fd,sizeof(WIN32_FIND_DATA));
-					_viv_open(&target,0);
-					_viv_queue_hide();
-					if (_viv_hwnd) SetFocus(_viv_hwnd);
+					_viv_queue_drag_active = 1;
+					_viv_queue_drag_moved = 0;
+					_viv_queue_drag_start_y = pt.y;
+					_viv_queue_drag_last_y = pt.y;
+					SetCapture(hwnd);
+				}
+				else
+				{
+					int vi = (pt.y - header_h + _viv_queue_scroll_y) / row_h;
+					if (vi >= 0 && vi < _viv_queue_view_count)
+					{
+						int idx = _viv_queue_view_indices[vi];
+						WIN32_FIND_DATA target;
+						os_copy_memory(&target,&_viv_queue_items[idx].fd,sizeof(WIN32_FIND_DATA));
+						_viv_open(&target,0);
+						_viv_queue_hide();
+						if (_viv_hwnd) SetFocus(_viv_hwnd);
+					}
 				}
 			}
 			return 0;
 		}
+
+		case WM_LBUTTONUP:
+		{
+			if (_viv_queue_drag_active)
+			{
+				int moved = _viv_queue_drag_moved;
+				int header_h = _viv_queue_scale(_VIV_QUEUE_HEADER_HIGH);
+				int row_h = _viv_queue_scale(_VIV_QUEUE_ROW_HIGH);
+				POINT pt;
+
+				_viv_queue_drag_active = 0;
+				_viv_queue_drag_moved = 0;
+				ReleaseCapture();
+
+				if (!moved)
+				{
+					pt.x = (short)LOWORD(lParam);
+					pt.y = (short)HIWORD(lParam);
+					if (pt.y >= header_h)
+					{
+						int vi = (pt.y - header_h + _viv_queue_scroll_y) / row_h;
+						if (vi >= 0 && vi < _viv_queue_view_count)
+						{
+							int idx = _viv_queue_view_indices[vi];
+							WIN32_FIND_DATA target;
+							os_copy_memory(&target,&_viv_queue_items[idx].fd,sizeof(WIN32_FIND_DATA));
+							_viv_open(&target,0);
+							_viv_queue_hide();
+							if (_viv_hwnd) SetFocus(_viv_hwnd);
+						}
+					}
+				}
+				return 0;
+			}
+			break;
+		}
+
+		case WM_CAPTURECHANGED:
+			_viv_queue_drag_active = 0;
+			_viv_queue_drag_moved = 0;
+			break;
 
 		case WM_SETCURSOR:
 			if (_viv_queue_hover_ctl != _VIV_QUEUE_HIT_NONE || _viv_queue_hover_index >= 0)
@@ -1162,6 +1387,7 @@ void _viv_queue_destroy(void)
 
 void _viv_queue_hide(void)
 {
+	_viv_queue_touch_reset();
 	_viv_queue_visible = 0;
 	config_show_queue = 0;
 	if (_viv_queue_hwnd)

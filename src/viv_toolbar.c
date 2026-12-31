@@ -298,7 +298,12 @@ static void _viv_toolbar_walk(void)
 			}
 		}
 	}
-	_viv_toolbar_walk_place(0);
+	{
+		int total = _viv_toolbar_visible_total(_viv_toolbar_item_visible);
+		int start_x = _viv_toolbar_more_x - total;
+		if (start_x < 0) start_x = 0;
+		_viv_toolbar_walk_place(start_x);
+	}
 }
 
 static void _viv_toolbar_more_rect(RECT *rect)

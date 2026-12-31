@@ -2261,7 +2261,7 @@ void _viv_status_update(void)
 
 				if (*filename)
 				{
-					SelectObject(hdc,_viv_ui_font(VIV_UI_FONT_LINK));
+					SelectObject(hdc,_viv_ui_font(VIV_UI_FONT_STATUS));
 					size.cx = 0;
 					GetTextExtentPoint32W(hdc,filename,(int)string_get_length(filename),&size);
 					file_wide = _viv_status_info_width() + size.cx + VIV_UI_SCALE(VIV_UI_PAD * 2,os_logical_wide,96)
@@ -2461,10 +2461,6 @@ int _viv_status_draw_item(DRAWITEMSTRUCT *draw_item)
 	FillRect(hdc,&draw_item->rcItem,viv_theme_brush(VIV_TK_CHROME));
 	
 	text_color = viv_theme_color(VIV_TK_TEXT);
-	if (_viv_status_roles[part] == _VIV_STATUS_INDEX)
-	{
-		text_color = viv_theme_color(VIV_TK_LINK);
-	}
 	
 	// draw the text inset like the native panes.
 	text_rect = draw_item->rcItem;
@@ -2473,7 +2469,7 @@ int _viv_status_draw_item(DRAWITEMSTRUCT *draw_item)
 	
 	text = _viv_status_part_text[part];
 	if (_viv_status_roles[part] == _VIV_STATUS_FILE)
-		hfont = _viv_ui_font(VIV_UI_FONT_LINK);
+		hfont = _viv_ui_font(VIV_UI_FONT_STATUS);
 	else if (_viv_status_roles[part] == _VIV_STATUS_MESSAGE || _viv_status_roles[part] == _VIV_STATUS_PRELOAD)
 		hfont = _viv_ui_font(VIV_UI_FONT_STATUS);
 	else
@@ -2504,7 +2500,7 @@ int _viv_status_draw_item(DRAWITEMSTRUCT *draw_item)
 		text_rect.left = zones[_VIV_STATUS_LINK_TOOL].left + VIV_UI_SCALE(VIV_UI_PAD,os_logical_wide,96);
 		if (IsRectEmpty(&zones[_VIV_STATUS_LINK_TOOL])) text_rect.left = text_rect.right;
 		text = _viv_status_elide_filename(hdc,text,text_rect.right - text_rect.left,label);
-		SetTextColor(hdc,viv_theme_color(VIV_TK_LINK));
+		SetTextColor(hdc,viv_theme_color(VIV_TK_TEXT));
 	}
 	if (text_rect.right > text_rect.left)
 	{

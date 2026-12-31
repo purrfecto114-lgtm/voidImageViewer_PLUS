@@ -63,7 +63,8 @@ BYTE config_allow_shrinking = 1; // prevent resizing an image below 100%
 BYTE config_shrink_blit_mode = CONFIG_SHRINK_BLIT_MODE_HALFTONE; // shrink filter
 int config_renderer = CONFIG_RENDERER_GDI; // render back end: gdi default, the hardware paths are opt-in
 int config_toolbar_groups = 0x3f; // toolbar group visibility mask: every group on
-BYTE config_toolbar_icon_only = 1; // the merged band's default: the icon-first cluster is the same width in every language and carries the 44 x 44 target; the labelled strip stays a setting
+BYTE config_toolbar_icon_only = 1;
+BYTE config_rotation_animation = 1; // the merged band's default: the icon-first cluster is the same width in every language and carries the 44 x 44 target; the labelled strip stays a setting
 BYTE config_mag_filter = CONFIG_MAG_FILTER_COLORONCOLOR; // magnify filter
 // default to sorting by filename in natural order, ascending.
 // this matches the windows explorer default, so next/previous navigation
@@ -244,6 +245,7 @@ static void _config_lanesafe_defaults_capture(void)
 	_CONFIG_LANESAFE_SLOT(config_renderer);
 	_CONFIG_LANESAFE_SLOT(config_toolbar_groups);
 	_CONFIG_LANESAFE_SLOT(config_toolbar_icon_only);
+	_CONFIG_LANESAFE_SLOT(config_rotation_animation);
 	_CONFIG_LANESAFE_SLOT(config_mag_filter);
 	_CONFIG_LANESAFE_SLOT(config_nav_sort);
 	_CONFIG_LANESAFE_SLOT(config_nav_sort_ascending);
@@ -365,6 +367,7 @@ void config_reset_settings_to_defaults(void)
 	_CONFIG_LANESAFE_RESTORE(config_renderer);
 	_CONFIG_LANESAFE_RESTORE(config_toolbar_groups);
 	_CONFIG_LANESAFE_RESTORE(config_toolbar_icon_only);
+	_CONFIG_LANESAFE_RESTORE(config_rotation_animation);
 	_CONFIG_LANESAFE_RESTORE(config_mag_filter);
 	_CONFIG_LANESAFE_RESTORE(config_nav_sort);
 	_CONFIG_LANESAFE_RESTORE(config_nav_sort_ascending);
@@ -532,7 +535,7 @@ int config_lanesafe_atomic_copy(const wchar_t *from,const wchar_t *to)
 
 	buf = mem_alloc(safe_size_add_one(size));
 
-	if (!ReadFile(src,buf,size,&numread,NULL))
+	if ((!ReadFile(src,buf,size,&numread,NULL)) || (numread != size))
 	{
 		debug_printf("config: the copy source read failed: %S (error %u)\r\n",from,GetLastError());
 
@@ -594,7 +597,15 @@ int config_lanesafe_atomic_copy(const wchar_t *from,const wchar_t *to)
 
 	// the flush before the close is the belt: the move below would
 	// otherwise answer before the data reached the medium.
-	FlushFileBuffers(h);
+	if (!FlushFileBuffers(h))
+	{
+		debug_printf("config: the copy flush failed - the previous file is kept (error %u)\r\n",GetLastError());
+
+		CloseHandle(h);
+		DeleteFile(tempname);
+
+		return 0;
+	}
 
 	CloseHandle(h);
 
@@ -979,6 +990,7 @@ static void _config_load_settings_by_location(const wchar_t *path,int is_root)
 			config_renderer = CONFIG_RENDERER_GDI;
 		config_toolbar_groups = ini_get_int(ini,(const utf8_t *)"toolbar_groups",config_toolbar_groups);
 		config_toolbar_icon_only = ini_get_int(ini,(const utf8_t *)"toolbar_icon_only",config_toolbar_icon_only);
+		config_rotation_animation = ini_get_int(ini,(const utf8_t *)"rotation_animation",config_rotation_animation);
 		config_mag_filter = ini_get_int(ini,(const utf8_t *)"mag_filter",config_mag_filter);
 		config_keep_aspect_ratio = ini_get_int(ini,(const utf8_t *)"keep_aspect_ratio",config_keep_aspect_ratio);
 		config_fill_window = ini_get_int(ini,(const utf8_t *)"fill_window",config_fill_window);
@@ -1461,6 +1473,7 @@ static void _config_save_settings_by_location(const wchar_t *path,int is_root)
 			_config_write_int(h,"renderer",config_renderer);
 			_config_write_int(h,"toolbar_groups",config_toolbar_groups);
 			_config_write_int(h,"toolbar_icon_only",config_toolbar_icon_only);
+			_config_write_int(h,"rotation_animation",config_rotation_animation);
 			_config_write_int(h,"mag_filter",config_mag_filter);
 			_config_write_int(h,"keep_aspect_ratio",config_keep_aspect_ratio);
 			_config_write_int(h,"fill_window",config_fill_window);

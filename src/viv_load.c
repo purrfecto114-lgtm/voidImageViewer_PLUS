@@ -25,6 +25,8 @@
 #include "viv.h"
 #include "viv_state.h"
 #include "viv_load.h"
+
+static volatile LONG _viv_load_input_bytes = 0;
 #include "viv_anim.h"
 #include "viv_chrome.h"
 #include "viv_playlist.h"
@@ -1425,6 +1427,11 @@ static DWORD WINAPI _viv_load_image_thread_proc(void *param)
 					{
 						DWORD readsize;
 
+						if (_VIV_LOAD_TERMINATED())
+						{
+							break;
+						}
+
 
 						readsize = 1 * 1024 * 1024;
 						
@@ -1453,6 +1460,7 @@ static DWORD WINAPI _viv_load_image_thread_proc(void *param)
 					
 					if (totreadsize == 0)
 					{
+						InterlockedExchange(&_viv_load_input_bytes,(LONG)size);
 						HRESULT hresult;
 						
 						hresult = CreateStreamOnHGlobal(global_handle,TRUE,&stream);
@@ -1523,7 +1531,7 @@ static DWORD WINAPI _viv_load_image_thread_proc(void *param)
 			orientation = 0;
 		}
 
-//		if (!_viv_load_image_terminate)
+		if (!_VIV_LOAD_TERMINATED())
 		{
 			// the null initializer answers the sdl elevation: the proc-table
 			// miss path reads image at the debug print before any assignment.
@@ -1552,7 +1560,7 @@ static DWORD WINAPI _viv_load_image_thread_proc(void *param)
 
 			if (load_ret == 0)
 			{
-//				if (!_viv_load_image_terminate)
+				if (!_VIV_LOAD_TERMINATED())
 				{
 					if (os_GdipGetImageWidth(image,&first_frame.wide) == 0)
 					{
@@ -2046,7 +2054,8 @@ static DWORD WINAPI _viv_load_image_thread_proc(void *param)
 			}
 		}
 
-		stream->lpVtbl->Release(stream);				
+		stream->lpVtbl->Release(stream);
+		InterlockedExchange(&_viv_load_input_bytes,0);				
 	}
 	else
 	{
@@ -2698,13 +2707,21 @@ int _viv_pixel_budget_refused(SIZE_T pixels,SIZE_T ceiling)
 	// decode canvas, the display dib, the renderer staging - 12 bytes per
 	// pixel priced). the refusal marks the status line so the reason
 	// reaches the user, not only the debug channel.
-	if ((VIV_UINT64)pixels * VIV_IMAGE_WORKING_SET_BYTES_PER_PIXEL > VIV_MAX_IMAGE_BYTES)
 	{
-		debug_printf("working set budget: refusing a %u mp canvas (%u mb estimated, ceiling %u mb)\r\n",(unsigned int)(pixels / 1000000),(unsigned int)(((VIV_UINT64)pixels * VIV_IMAGE_WORKING_SET_BYTES_PER_PIXEL) / 1000000),(unsigned int)(VIV_MAX_IMAGE_BYTES / 1000000));
-		
-		_VIV_LOAD_REFUSED_SET(_viv_load_refused_budget);
-		
-		return 1;
+		VIV_UINT64 input_bytes;
+		VIV_UINT64 est_bytes;
+
+		input_bytes = (VIV_UINT64)(DWORD)InterlockedCompareExchange(&_viv_load_input_bytes,0,0);
+		est_bytes = (VIV_UINT64)pixels * VIV_IMAGE_WORKING_SET_BYTES_PER_PIXEL;
+
+		if ((input_bytes > VIV_MAX_IMAGE_BYTES) || (est_bytes > VIV_MAX_IMAGE_BYTES - input_bytes))
+		{
+			debug_printf("working set budget: refusing a %u mp canvas (%u mb est + %u mb input, ceiling %u mb)\r\n",(unsigned int)(pixels / 1000000),(unsigned int)(est_bytes / 1000000),(unsigned int)(input_bytes / 1000000),(unsigned int)(VIV_MAX_IMAGE_BYTES / 1000000));
+			
+			_VIV_LOAD_REFUSED_SET(_viv_load_refused_budget);
+			
+			return 1;
+		}
 	}
 	
 	return 0;
