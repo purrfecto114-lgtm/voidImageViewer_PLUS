@@ -3177,22 +3177,19 @@ void _viv_start_move_window(void)
 // the floored close-start baseline the rc.10 field report retired.
 static DWORD _viv_gesture_zoom_dist = 0; // reference distance between the two fingers.
 static double _viv_gesture_zoom_ratio = 1.0; // accumulated pinch ratio since the last zoom step.
-static int _viv_gesture_last_x = 0; // last two finger pan location. (screen coords)
+static int _viv_gesture_last_x = 0; // last active gesture location (screen coords).
 static int _viv_gesture_last_y = 0;
 static BYTE _viv_gesture_have_last = 0;
-// only promoted touch messages in the transition tail are filtered.
 static DWORD _viv_gesture_mouse_tick = 0;
 static BYTE _viv_gesture_mouse_guard = 0;
 static BYTE _viv_gesture_mouse_down_blocked = 0;
+
 int _viv_is_touch_click(void)
 {
-	// The shared pen/touch signature needs bit 7 as well: 0 is pen,
-	// 1 is touch. The remaining low bits identify the cursor.
+	// Bit 7 distinguishes touch (0xFF515780) from pen (0xFF515700).
 	return ((GetMessageExtraInfo() & 0xFFFFFF80) == 0xFF515780) ? 1 : 0;
 }
-// windows can promote the remaining contact to a mouse down as a gesture
-// ends. limit the guard to touch-signature messages in a short tail; real
-// mouse/pen input and later single-finger taps keep their configured action.
+
 int _viv_suppress_gesture_mouse(int is_down)
 {
 	if (!_viv_is_touch_click())
@@ -3203,28 +3200,24 @@ int _viv_suppress_gesture_mouse(int is_down)
 	if ((!is_down) && (_viv_gesture_mouse_down_blocked))
 	{
 		_viv_gesture_mouse_down_blocked = 0;
-
 		return 1;
 	}
 
 	if ((_viv_gesture_mouse_guard) && ((DWORD)(GetTickCount() - _viv_gesture_mouse_tick) <= 150))
 	{
 		_viv_gesture_mouse_down_blocked = is_down ? 1 : 0;
-
 		return 1;
 	}
 
 	_viv_gesture_mouse_down_blocked = 0;
 	_viv_gesture_mouse_guard = 0;
-
 	return 0;
 }
+
 void _viv_touch_double_click(void)
 {
 	if (_viv_1to1)
 	{
-		// go to best fit (the fill stretch leaves with it: the double
-		// tap toggles 1:1 against the fit, not against the fill).
 		_viv_zoom_pos = 0;
 		_viv_1to1 = 0;
 		config_fill_window = 0;
@@ -3238,20 +3231,30 @@ void _viv_touch_double_click(void)
 		_viv_view_1to1();
 	}
 }
+
 static void _viv_gesture_zoom_reset(void)
 {
 	_viv_gesture_zoom_dist = 0;
 	_viv_gesture_zoom_ratio = 1.0;
 }
+
 static void _viv_gesture_reset(void)
 {
 	_viv_gesture_zoom_reset();
+	_viv_gesture_last_x = 0;
+	_viv_gesture_last_y = 0;
 	_viv_gesture_have_last = 0;
 }
-// returns 1 if the gesture was handled. (caller returns 0)
+
+// returns 1 if the gesture was handled (caller returns 0).
 int _viv_on_gesture(HWND hwnd,void *gesture_info_handle)
 {
 	os_GestureInfo_t gesture_info;
+	DWORD flags;
+	int x;
+	int y;
+
+	(void)hwnd;
 
 	if (!os_GetGestureInfo)
 	{
@@ -3259,7 +3262,6 @@ int _viv_on_gesture(HWND hwnd,void *gesture_info_handle)
 	}
 
 	os_zero_memory(&gesture_info,sizeof(gesture_info));
-
 	gesture_info.cbSize = sizeof(gesture_info);
 
 	if (!os_GetGestureInfo(gesture_info_handle,&gesture_info))
@@ -3267,146 +3269,126 @@ int _viv_on_gesture(HWND hwnd,void *gesture_info_handle)
 		return 0;
 	}
 
+	flags = gesture_info.dwFlags;
+	x = (int)gesture_info.ptsLocation.x;
+	y = (int)gesture_info.ptsLocation.y;
+
 	switch(gesture_info.dwID)
 	{
 		case 1: // GID_BEGIN
 		case 2: // GID_END
-			// msdn: application behavior is undefined when gid_begin and
-			// gid_end are consumed. resetting the gesture state is all we need,
-			// so hand the message to defwindowproc (which also owns the info
-			// handle for anything we do not consume).
 			if (gesture_info.dwID == 1)
 			{
 				_viv_gesture_reset();
-				// a second contact starts the gesture while the promoted
-				// mouse drag can still own capture. retire that drag first.
-				// the temporary 1:1 scroll normally restores its entry view.
-				// a gesture adopts the visible native-size view instead, so
-				// neither its geometry nor its accumulated pan jumps back.
+				// Adopt temporary 1:1 scroll as permanent 1:1 so view geometry
+				// and pan position do not jump back when the gesture takes over.
 				if (_viv_doing == _VIV_DOING_1TO1SCROLL)
 				{
 					_viv_1to1 = 1;
 					_viv_doing_x = _viv_view_x;
 					_viv_doing_y = _viv_view_y;
 				}
-
 				_viv_doing_cancel();
 			}
-			// GID_BEGIN also retires a stale preview if the system starts a
-			// replacement gesture without delivering the previous end.
-			_viv_zoom_preview_end();
-			_viv_gesture_mouse_tick = GetTickCount();
-			_viv_gesture_mouse_guard = 1;
-			if (gesture_info.dwID == 2)
+			else
 			{
 				_viv_gesture_reset();
 			}
+			_viv_zoom_preview_end();
+			_viv_gesture_mouse_tick = GetTickCount();
+			_viv_gesture_mouse_guard = 1;
+			// DefWindowProc owns GID_BEGIN / GID_END handle lifetime.
 			return 0;
 
-		case 3: // GID_ZOOM
+		case 3: // GID_ZOOM (simultaneous pinch zoom + midpoint pan)
 		{
 			DWORD dist;
+			DWORD min_dist;
+			int vw;
+			int vh;
 
 			dist = (DWORD)gesture_info.ullArguments;
+			vw = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+			vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+			min_dist = (DWORD)((8 * os_logical_wide) / 96);
 
-			if (gesture_info.dwFlags & 0x01) // GF_BEGIN
+			if (flags & 0x01) // GF_BEGIN
 			{
+				_viv_gesture_last_x = x;
+				_viv_gesture_last_y = y;
+				_viv_gesture_have_last = 1;
 				_viv_zoom_preview_begin();
 			}
 
-			// Reject zero and distances beyond the virtual screen envelope.
-			// This is a defensive bound, not a Windows encoding rule.
+			if ((vw > 0) && (vh > 0) && ((dist == 0) || (dist > (DWORD)(vw + vh))))
 			{
-				int vw;
-				int vh;
-
-				vw = GetSystemMetrics(SM_CXVIRTUALSCREEN);
-				vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
-
-				if ((vw > 0) && (vh > 0) && ((dist == 0) || (dist > (DWORD)(vw + vh))))
+				_viv_gesture_zoom_reset();
+				_viv_gesture_have_last = 0;
+				if (flags & 0x04) // GF_END
 				{
-					// A new zoom sequence cannot inherit the previous one,
-					// even when its first distance is unusable.
-					if (gesture_info.dwFlags & 0x01)
-					{
-						_viv_gesture_zoom_reset();
-					}
-					else
-					{
-						// An invalid middle sample must not leave the previous
-						// distance as the next valid sample's denominator.
-						_viv_gesture_zoom_dist = 0;
-						_viv_gesture_zoom_ratio = 1.0;
-					}
-					break;
+					_viv_zoom_preview_end();
+					_viv_gesture_reset();
 				}
+				break;
 			}
 
-			// The close-contact gate drops only landing garbage: a finger
-			// still traveling when the gesture engine starts reporting. The
-			// rc.7 36 DIP floor answered the same noise with a dead zone -
-			// every close start froze below it - and, worse, served as the
-			// first applied ratio's denominator once the spread crossed it
-			// between two messages, applying dozens of ladder steps in one
-			// paint: the field's "unresponsive until it suddenly jumps"
-			// report. MSDN anchors the model: the first GID_ZOOM only
-			// establishes state and every distance is physical screen
-			// coordinates. ImageGlass's WinTouch listener baselines at the
-			// real distance with no gate at all; this gate stays an order
-			// of magnitude below any real pinch posture, so the zoom begins
-			// tracking at the fingers' first real motion and never applies
-			// a ratio the fingers did not produce.
+			if (flags & 0x01) // GF_BEGIN
 			{
-				DWORD min_dist;
-
-				min_dist = (DWORD)((8 * os_logical_wide) / 96);
-
-				if (gesture_info.dwFlags & 0x01) // GF_BEGIN
-				{
-					// baseline at the real distance. below the gate the
-					// sample is landing garbage: leave the baseline empty and
-					// let the first valid sample re-base instead.
-					_viv_gesture_zoom_dist = (dist >= min_dist) ? dist : 0;
-					_viv_gesture_zoom_ratio = 1.0;
-
-					break;
-				}
-
-				if (dist < min_dist)
-				{
-					// a mid-gesture close crossing is garbage for the same
-					// reason: dropping it re-bases on the next valid sample
-					// instead of producing a jump from an arbitrary distance.
-					_viv_gesture_zoom_dist = 0;
-					_viv_gesture_zoom_ratio = 1.0;
-
-					break;
-				}
-
-				if (!_viv_gesture_zoom_dist)
-				{
-					// the first valid sample after garbage establishes a
-					// clean baseline and does not jump the image.
-					_viv_gesture_zoom_dist = dist;
-					_viv_gesture_zoom_ratio = 1.0;
-
-					break;
-				}
+				_viv_gesture_zoom_dist = (dist >= min_dist) ? dist : 0;
+				_viv_gesture_zoom_ratio = 1.0;
+				break;
 			}
 
-			if (_viv_gesture_zoom_dist && dist)
+			if (dist < min_dist)
+			{
+				_viv_gesture_zoom_reset();
+				_viv_gesture_have_last = 0;
+				if (flags & 0x04) // GF_END
+				{
+					_viv_zoom_preview_end();
+					_viv_gesture_reset();
+				}
+				break;
+			}
+
+			if (!_viv_gesture_zoom_dist)
+			{
+				_viv_gesture_zoom_dist = dist;
+				_viv_gesture_zoom_ratio = 1.0;
+				_viv_gesture_last_x = x;
+				_viv_gesture_last_y = y;
+				_viv_gesture_have_last = 1;
+				break;
+			}
+
+			if (_viv_gesture_have_last)
+			{
+				int mx;
+				int my;
+
+				mx = x - _viv_gesture_last_x;
+				my = y - _viv_gesture_last_y;
+				_viv_gesture_last_x = x;
+				_viv_gesture_last_y = y;
+				if (mx || my)
+				{
+					_viv_view_scroll(mx,my);
+				}
+			}
+			else
+			{
+				_viv_gesture_last_x = x;
+				_viv_gesture_last_y = y;
+				_viv_gesture_have_last = 1;
+			}
+
 			{
 				double ratio;
+				int steps_in;
+				int steps_out;
+				int guard;
 
 				ratio = (double)dist / (double)_viv_gesture_zoom_dist;
-
-				// Guard corrupt samples only. MSDN specifies distance, not a
-				// speed bound, and a fast spread from a close baseline
-				// legitimately exceeds the old 2.0 cap between two messages -
-				// the discarded excess was the unresponsive half of the same
-				// report. 8.0 stays far above any real inter-message motion
-				// while keeping one corrupt sample bounded to a single 8x
-				// step; ImageGlass clamps nothing at all.
 				if (ratio > 8.0)
 				{
 					ratio = 8.0;
@@ -3418,57 +3400,48 @@ int _viv_on_gesture(HWND hwnd,void *gesture_info_handle)
 				}
 
 				_viv_gesture_zoom_ratio *= ratio;
+				steps_in = 0;
+				steps_out = 0;
+				guard = 0;
 
-				// convert the accumulated pinch ratio into whole 1% zoom steps and
-				// apply them all in one call. the render sizes form a true
-				// geometric 1.01x ladder, so the image follows the fingers.
+				while ((_viv_gesture_zoom_ratio >= 1.01) && (guard < 256))
 				{
-					int steps_in;
-					int steps_out;
+					steps_in++;
+					_viv_gesture_zoom_ratio /= 1.01;
+					guard++;
+				}
 
-					steps_in = 0;
-					steps_out = 0;
+				guard = 0;
+				while ((_viv_gesture_zoom_ratio <= (1.0 / 1.01)) && (guard < 256))
+				{
+					steps_out++;
+					_viv_gesture_zoom_ratio *= 1.01;
+					guard++;
+				}
 
-					while(_viv_gesture_zoom_ratio >= 1.01)
-					{
-						steps_in++;
-
-						_viv_gesture_zoom_ratio /= 1.01;
-					}
-
-					while(_viv_gesture_zoom_ratio <= (1.0 / 1.01))
-					{
-						steps_out++;
-
-						_viv_gesture_zoom_ratio *= 1.01;
-					}
-
-					if (steps_in)
-					{
-						_viv_zoom_steps(steps_in,gesture_info.ptsLocation.x,gesture_info.ptsLocation.y);
-					}
-
-					if (steps_out)
-					{
-						_viv_zoom_steps(-steps_out,gesture_info.ptsLocation.x,gesture_info.ptsLocation.y);
-					}
+				if (steps_in)
+				{
+					_viv_zoom_steps(steps_in,x,y);
+				}
+				if (steps_out)
+				{
+					_viv_zoom_steps(-steps_out,x,y);
 				}
 			}
 
 			_viv_gesture_zoom_dist = dist;
 
+			if (flags & 0x04) // GF_END
+			{
+				_viv_zoom_preview_end();
+				_viv_gesture_reset();
+			}
 			break;
 		}
 
-		case 4: // GID_PAN (two finger pan, with inertia frames)
+		case 4: // GID_PAN (two-finger pan with inertia frames)
 		{
-			int x;
-			int y;
-
-			x = gesture_info.ptsLocation.x;
-			y = gesture_info.ptsLocation.y;
-
-			if (gesture_info.dwFlags & 0x01) // GF_BEGIN
+			if (flags & 0x01) // GF_BEGIN
 			{
 				_viv_gesture_last_x = x;
 				_viv_gesture_last_y = y;
@@ -3482,24 +3455,24 @@ int _viv_on_gesture(HWND hwnd,void *gesture_info_handle)
 
 				mx = x - _viv_gesture_last_x;
 				my = y - _viv_gesture_last_y;
-
 				_viv_gesture_last_x = x;
 				_viv_gesture_last_y = y;
 
 				if (mx || my)
 				{
-					// pan the view: the image follows the fingers.
 					_viv_view_scroll(mx,my);
 				}
 			}
 
+			if (flags & 0x04) // GF_END
+			{
+				_viv_gesture_have_last = 0;
+			}
 			break;
 		}
 
 		case 6: // GID_TWOFINGERTAP
 		{
-			// reset the zoom (and the fill stretch with it: the tap asks
-			// for the fit, the same contract the best fit command runs).
 			_viv_1to1 = 0;
 			_viv_zoom_pos = 0;
 			config_fill_window = 0;
@@ -3507,22 +3480,17 @@ int _viv_on_gesture(HWND hwnd,void *gesture_info_handle)
 			_viv_view_set(_viv_view_x,_viv_view_y,1);
 			InvalidateRect(_viv_hwnd,0,FALSE);
 			_viv_status_update_temp_pos_zoom();
-
 			_viv_gesture_reset();
-
 			break;
 		}
 
 		default:
-
-			// not handled. pass to DefWindowProc.
 			return 0;
 	}
 
 	_viv_gesture_mouse_tick = GetTickCount();
 	_viv_gesture_mouse_guard = 1;
 
-	// we handled the gesture. the info handle is now our responsibility.
 	if (os_CloseGestureInfoHandle)
 	{
 		os_CloseGestureInfoHandle(gesture_info_handle);

@@ -49,15 +49,9 @@
 #define WM_DPICHANGED 0x02E0
 #endif
 
-// touch gestures (winuser.h, windows 7+; not defined in older
-// sdks - the main window carries the same fallback pair).
-#ifndef WM_GESTURENOTIFY
-#define WM_GESTURENOTIFY 0x011A
-#endif
-
-#ifndef WM_GESTURE
-#define WM_GESTURE 0x0119
-#endif
+// the touch gesture ids, the gesture-config flags and the gesture
+// window messages live in os.h (one home for the numbers the main
+// window, the queue popup and these pages share).
 
 #ifndef BN_CLICKED
 #define BN_CLICKED 0
@@ -5330,17 +5324,34 @@ static int _viv_settings_edge_hit(HWND hwnd,POINT *pt)
 // pipeline the main window does (winuser.h ids, dynamically resolved
 // apis): the pan applies the location difference to the scroll offset
 // - screen pixels against baked-dip pixels, one to one at every dpi.
+static void _viv_settings_touch_reset(int settle)
+{
+	if (_viv_settings_touch_have)
+	{
+		_viv_settings_touch_have = 0;
+		if ((settle) && (_viv_settings_scroll_max > 0))
+		{
+			_viv_settings_scroll_direction = -1;
+			_viv_settings_layout();
+			_viv_settings_invalidate();
+		}
+	}
+}
+
 static int _viv_settings_on_gesture(HWND hwnd,void *gesture_info_handle)
 {
 	os_GestureInfo_t gesture_info;
+	DWORD flags;
+	int y;
 
-	if (!os_GetGestureInfo)
+	(void)hwnd;
+
+	if ((!os_GetGestureInfo) || (!gesture_info_handle))
 	{
 		return 0;
 	}
 
 	os_zero_memory(&gesture_info,sizeof(gesture_info));
-
 	gesture_info.cbSize = sizeof(gesture_info);
 
 	if (!os_GetGestureInfo(gesture_info_handle,&gesture_info))
@@ -5348,47 +5359,27 @@ static int _viv_settings_on_gesture(HWND hwnd,void *gesture_info_handle)
 		return 0;
 	}
 
+	flags = gesture_info.dwFlags;
+	y = (int)gesture_info.ptsLocation.y;
+
 	switch(gesture_info.dwID)
 	{
-		case 1: // gesture begin
-		case 2: // gesture end
-			// msdn: consuming gid_begin and gid_end is undefined - the
-			// state resets and the default handler owns the message.
-			// a pan that was live ends on the lattice (the inertia frames ride
-			// the same touch_have flag - the last one settles the rows). the
-			// flag clears before the layout - the snap gate reads it, and the
-			// counter-review caught the first ordering leaving the snap dead.
-			if (_viv_settings_touch_have)
-			{
-				_viv_settings_touch_have = 0;
-
-				if (_viv_settings_scroll_max > 0)
-				{
-					_viv_settings_scroll_direction = -1;
-
-					_viv_settings_layout();
-
-					_viv_settings_invalidate();
-				}
-			}
-
+		case 1: // GID_BEGIN
+		case 2: // GID_END
+			_viv_settings_touch_reset(1);
 			return 0;
 
-		case 4: // the pan (GID_PAN, winuser.h)
+		case 4: // GID_PAN (single-finger vertical pan with inertia)
 		{
-			// the pan waits on a scrollable page and an idle mouse: a
-			// thumb drag or a key capture owns the input, and the pages
-			// that fit whole never scroll.
 			if ((_viv_settings_capture_active) || (_viv_settings_scroll_drag) || (_viv_settings_scroll_max <= 0))
 			{
-				_viv_settings_touch_have = 0;
-
+				_viv_settings_touch_reset(0);
 				return 0;
 			}
 
-			if (gesture_info.dwFlags & 0x01) // GF_BEGIN
+			if (flags & 0x01) // GF_BEGIN
 			{
-				_viv_settings_touch_last_y = gesture_info.ptsLocation.y;
+				_viv_settings_touch_last_y = y;
 				_viv_settings_touch_have = 1;
 			}
 			else
@@ -5396,41 +5387,36 @@ static int _viv_settings_on_gesture(HWND hwnd,void *gesture_info_handle)
 			{
 				int dy;
 
-				dy = (int)gesture_info.ptsLocation.y - _viv_settings_touch_last_y;
+				dy = y - _viv_settings_touch_last_y;
+				_viv_settings_touch_last_y = y;
 
-				// the finger owns the content: a downward drag moves the
-				// rows down, the offset shrinks. the inertia frames ride
-				// the same difference - the system sends them after the
-				// fingers lift, the clamp is the only brake.
-				_viv_settings_scroll_y -= dy;
-
-				if (_viv_settings_scroll_y < 0)
+				if (dy)
 				{
-					_viv_settings_scroll_y = 0;
+					_viv_settings_scroll_y -= dy;
+					if (_viv_settings_scroll_y < 0)
+					{
+						_viv_settings_scroll_y = 0;
+					}
+					if (_viv_settings_scroll_y > _viv_settings_scroll_max)
+					{
+						_viv_settings_scroll_y = _viv_settings_scroll_max;
+					}
+					_viv_settings_layout();
+					_viv_settings_invalidate();
 				}
-
-				if (_viv_settings_scroll_y > _viv_settings_scroll_max)
-				{
-					_viv_settings_scroll_y = _viv_settings_scroll_max;
-				}
-
-				_viv_settings_touch_last_y = gesture_info.ptsLocation.y;
-
-				_viv_settings_layout();
-
-				_viv_settings_invalidate();
 			}
 
+			if (flags & 0x04) // GF_END
+			{
+				_viv_settings_touch_reset(1);
+			}
 			break;
 		}
 
 		default:
-
-			// not handled. pass to DefWindowProc.
 			return 0;
 	}
 
-	// the pan was handled. the info handle is now our responsibility.
 	if (os_CloseGestureInfoHandle)
 	{
 		os_CloseGestureInfoHandle(gesture_info_handle);
@@ -5559,45 +5545,44 @@ static LRESULT CALLBACK _viv_settings_proc(HWND hwnd,UINT msg,WPARAM wParam,LPAR
 
 		case WM_GESTURENOTIFY:
 		{
-			// rc.6: claim the single finger vertical pan (with the
-			// system inertia) for the pages that scroll - the pages
-			// that fit whole keep the plain mouse semantics (the
-			// notify comes before every touch, the claim follows the
-			// page).
-			if ((os_SetGestureConfig) && (_viv_settings_scroll_max > 0))
+			os_GestureConfig_t gesture_configs[1];
+
+			if (_viv_settings_scroll_max <= 0)
 			{
-				os_GestureConfig_t gesture_configs[1];
-
-				// windows gesture ids (winuser.h): GID_PAN 4. the
-				// flags: GC_PAN 1, single finger vertical pan 0x02,
-				// inertia 0x10; the horizontal pan (0x04) and the gutter
-				// (0x08) are blocked - a vertical list answers a vertical
-				// finger.
-				gesture_configs[0].dwID = 4; // GID_PAN
-				gesture_configs[0].dwWant = 0x13; // GC_PAN | single finger vertical | inertia
-				gesture_configs[0].dwBlock = 0x0C; // single finger horizontal | gutter
-
+				_viv_settings_touch_reset(0);
+				if (os_SetGestureConfig)
+				{
+					gesture_configs[0].dwID = _VIV_GID_PAN;
+					gesture_configs[0].dwWant = 0;
+					gesture_configs[0].dwBlock = _VIV_GC_PAN;
+					os_SetGestureConfig(hwnd,0,1,gesture_configs,sizeof(os_GestureConfig_t));
+				}
+			}
+			else
+			if (os_SetGestureConfig)
+			{
+				gesture_configs[0].dwID = _VIV_GID_PAN;
+				gesture_configs[0].dwWant = _VIV_GC_PAN | _VIV_GC_PAN_SINGLE_VERT | _VIV_GC_PAN_INERTIA;
+				gesture_configs[0].dwBlock = _VIV_GC_PAN_SINGLE_HORZ | _VIV_GC_PAN_GUTTER;
 				os_SetGestureConfig(hwnd,0,1,gesture_configs,sizeof(os_GestureConfig_t));
 			}
-
 			break;
 		}
 
 		case WM_GESTURE:
 		{
-			if (_viv_settings_on_gesture(hwnd,(void *)lParam))
+			if ((lParam) && (_viv_settings_on_gesture(hwnd,(void *)lParam)))
 			{
 				return 0;
 			}
-
 			break;
 		}
 
-		case 0x2C4: // WM_TABLET_QUERYSYSTEMGESTURESTATUS (winuser.h)
+		case WM_TABLET_QUERYSYSTEMGESTURESTATUS:
 			// disable press-and-hold (0x1, the wait circle) and flicks
 			// (0x10000): both fight the touch pan (the main window's
 			// shape).
-			return 0x00000001 | 0x00010000;
+			return _VIV_TABLET_DISABLE_PRESSANDHOLD | _VIV_TABLET_DISABLE_FLICKS;
 
 		case WM_MOUSEMOVE:
 		{

@@ -42,14 +42,9 @@
 #include "viv_export.h"
 #include "viv_install.h"
 
-// touch gesture messages. (not defined in older SDKs)
-#ifndef WM_GESTURENOTIFY
-#define WM_GESTURENOTIFY 0x011A
-#endif
-
-#ifndef WM_GESTURE
-#define WM_GESTURE 0x0119
-#endif
+// the touch gesture ids, the gesture-config flags and the gesture
+// window messages live in os.h (one home for the numbers this window,
+// the queue popup and the settings pages share).
 
 // moved from the viv.c core in one piece (R76): the window procedure, its
 // case-body handlers, the drop-file helper and the paint/move statics they
@@ -1348,7 +1343,7 @@ static LRESULT _viv_on_wm_timer(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lParam)
 				}
 			}
 			
-			_viv_is_animation_timer_event = 0;
+			InterlockedExchange(&_viv_is_animation_timer_event,0);
 
 			break;
 		}
@@ -1869,30 +1864,25 @@ static LRESULT _viv_on_wm_mousewheel(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lPa
 
 static LRESULT _viv_on_wm_gesturenotify(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lParam)
 {
+	os_GestureConfig_t gesture_configs[3];
+
 	if (os_SetGestureConfig)
 	{
-		os_GestureConfig_t gesture_configs[3];
-
-		// windows gesture ids (winuser.h): GID_ZOOM 3, GID_PAN 4,
-		// GID_TWOFINGERTAP 6 (5 is GID_ROTATE - do not "fix" this to 5;
-		// verified against winuser.h). the want/block flags: GC_ZOOM 1, GC_PAN 1
-		// and GC_PAN_WITH_INERTIA 0x10; single finger pan (0x02|0x04) and
-		// gutters (0x08) are blocked so single touches keep mouse
-		// semantics.
-		gesture_configs[0].dwID = 3; // GID_ZOOM
-		gesture_configs[0].dwWant = 1; // GC_ZOOM
+		// GID_ZOOM (3), GID_PAN (4), GID_TWOFINGERTAP (6).
+		// Single-finger pan and gutters are blocked on the canvas so
+		// single touches keep mouse drag / click semantics.
+		gesture_configs[0].dwID = _VIV_GID_ZOOM;
+		gesture_configs[0].dwWant = _VIV_GC_ZOOM;
 		gesture_configs[0].dwBlock = 0;
 
-		gesture_configs[1].dwID = 4; // GID_PAN
-		gesture_configs[1].dwWant = 0x11; // GC_PAN | GC_PAN_WITH_INERTIA
-		gesture_configs[1].dwBlock = 0x0E; // single finger v|h | gutter
+		gesture_configs[1].dwID = _VIV_GID_PAN;
+		gesture_configs[1].dwWant = _VIV_GC_PAN | _VIV_GC_PAN_INERTIA;
+		gesture_configs[1].dwBlock = _VIV_GC_PAN_SINGLE_VERT | _VIV_GC_PAN_SINGLE_HORZ | _VIV_GC_PAN_GUTTER;
 
-		gesture_configs[2].dwID = 6; // GID_TWOFINGERTAP
-		gesture_configs[2].dwWant = 1; // GC_TWOFINGERTAP
+		gesture_configs[2].dwID = _VIV_GID_TWOFINGERTAP;
+		gesture_configs[2].dwWant = _VIV_GC_TWOFINGERTAP;
 		gesture_configs[2].dwBlock = 0;
 
-		// cIDs is the number of configurations, cbSize is the size of
-		// one GESTURECONFIG (the wrapper signature matches winuser.h).
 		os_SetGestureConfig(hwnd,0,3,gesture_configs,sizeof(os_GestureConfig_t));
 	}
 
@@ -1901,7 +1891,7 @@ static LRESULT _viv_on_wm_gesturenotify(HWND hwnd,UINT msg,WPARAM wParam,LPARAM 
 
 static LRESULT _viv_on_wm_gesture(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lParam)
 {
-	if (_viv_on_gesture(hwnd,(void *)lParam))
+	if ((lParam) && (_viv_on_gesture(hwnd,(void *)lParam)))
 	{
 		return 0;
 	}
@@ -1911,10 +1901,12 @@ static LRESULT _viv_on_wm_gesture(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lParam
 
 static LRESULT _viv_on_wm_tablet_querysystemgesturestatus(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lParam)
 {
-	// disable press-and-hold (0x1, the wait circle) and flicks
-	// (0x10000, the navigation gestures): both fight the touch pan
-	// and the two finger tap. tap and pen feedback stay enabled.
-	return 0x00000001 | 0x00010000;
+	(void)hwnd;
+	(void)msg;
+	(void)wParam;
+	(void)lParam;
+
+	return _VIV_TABLET_DISABLE_PRESSANDHOLD | _VIV_TABLET_DISABLE_FLICKS;
 }
 
 static LRESULT _viv_on_wm_copydata(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lParam)
@@ -2944,7 +2936,12 @@ static LRESULT _viv_on_wm_paint(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lParam)
 				// rebuilding the context only to refuse again would pay
 				// creation and teardown per repaint for a frame that can
 				// never succeed.
-				if ((!_viv_rotation_anim_active() || config_renderer == CONFIG_RENDERER_D3D9) &&
+				// While rotating, all hardware backends keep their device alive
+				// with the viewport child hidden (_viv_gpu_release_image), and
+				// GDI backbuffer paints the transition without recreating the
+				// swapchain on every rotate. The first paint after the animation
+				// stops re-shows the viewport and renders directly on the GPU.
+				if (!_viv_rotation_anim_active() &&
 				    config_renderer != CONFIG_RENDERER_GDI &&
 				    !_viv_hw_render_fallback)
 				{
@@ -3431,7 +3428,7 @@ LRESULT CALLBACK _viv_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lParam)
 			return _viv_on_wm_gesturenotify(hwnd,msg,wParam,lParam);
 		case WM_GESTURE:
 			return _viv_on_wm_gesture(hwnd,msg,wParam,lParam);
-		case 0x2C4: // WM_TABLET_QUERYSYSTEMGESTURESTATUS (winuser.h)
+		case WM_TABLET_QUERYSYSTEMGESTURESTATUS:
 			return _viv_on_wm_tablet_querysystemgesturestatus(hwnd,msg,wParam,lParam);
 		case WM_COPYDATA:
 			return _viv_on_wm_copydata(hwnd,msg,wParam,lParam);
