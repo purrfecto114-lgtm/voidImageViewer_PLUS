@@ -117,6 +117,7 @@ void _viv_rotation_anim_paint(HDC dst_hdc,HDC src_hdc,int rx,int ry,int rw,int r
 	}
 	SetRect(&vp,0,view_top,wide,view_top + high);
 	if (_viv_background_hbrush) FillRect(dst_hdc,&vp,_viv_background_hbrush);
+	if (rw <= 0 || rh <= 0 || sw <= 0 || sh <= 0 || wide <= 0 || high <= 0) return;
 	_viv_rotation_anim_transform(&angle_deg,&sx,&sy);
 	_viv_sincosf(angle_deg,&s,&c);
 	SaveDC(dst_hdc);
@@ -194,7 +195,13 @@ void _viv_rotation_anim_paint(HDC dst_hdc,HDC src_hdc,int rx,int ry,int rw,int r
 static void _viv_rotation_anim_begin(int orientation,int old_rw,int new_rh)
 {
 	float start_angle = 0.0f,start_sx = 1.0f,start_sy = 1.0f,start_scale = 1.0f;
-	int swapped = orientation >= 5;
+	int swapped;
+	if (!config_rotation_animation)
+	{
+		_viv_rotation_anim_stop();
+		return;
+	}
+	swapped = orientation >= 5;
 	if (!_viv_hwnd) return;
 	switch (orientation)
 	{

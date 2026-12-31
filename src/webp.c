@@ -120,7 +120,7 @@ int webp_load(IStream *stream,void *user_data,int (*info_callback)(void *user_da
 
 													if (frame_delay_bytes)
 													{
-																frame_delays = (DWORD *)mem_alloc(frame_delay_bytes);
+																frame_delays = (DWORD *)mem_try_alloc(frame_delay_bytes);
 
 																if (frame_delays)
 																{

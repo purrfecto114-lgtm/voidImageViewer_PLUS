@@ -283,6 +283,44 @@ extern BOOL (WINAPI *os_SetGestureConfig)(HWND hwnd,DWORD reserved,UINT cIDs,os_
 extern BOOL (WINAPI *os_GetGestureInfo)(void *gesture_info_handle,os_GestureInfo_t *gesture_info);
 extern BOOL (WINAPI *os_CloseGestureInfoHandle)(void *gesture_info_handle);
 
+// the windows gesture ids and the gesture-config flags (winuser.h). one
+// home for the numbers every gesture surface shares: the main window,
+// the queue popup and the settings pages.
+//
+// the ids are the documented truth: GID_ZOOM 3, GID_PAN 4 and
+// GID_TWOFINGERTAP 6 - 5 is GID_ROTATE, do not "fix" the tap to 5.
+// the gc flags are per-id: GC_ZOOM 1, GC_PAN 1, GC_PAN_SINGLE_VERT 2,
+// GC_PAN_SINGLE_HORZ 4, GC_PAN_GUTTER 8, GC_PAN_WITH_INERTIA 0x10 and
+// GC_TWOFINGERTAP 1.
+#define _VIV_GID_ZOOM 3
+#define _VIV_GID_PAN 4
+#define _VIV_GID_TWOFINGERTAP 6
+#define _VIV_GC_ZOOM 0x01
+#define _VIV_GC_PAN 0x01
+#define _VIV_GC_PAN_SINGLE_VERT 0x02
+#define _VIV_GC_PAN_SINGLE_HORZ 0x04
+#define _VIV_GC_PAN_GUTTER 0x08
+#define _VIV_GC_PAN_INERTIA 0x10
+#define _VIV_GC_TWOFINGERTAP 0x01
+
+// the tablet system gesture statuses this app suppresses: the
+// press-and-hold wait circle and the flick navigation - both fight the
+// touch pan and the two finger tap.
+#define _VIV_TABLET_DISABLE_PRESSANDHOLD 0x00000001
+#define _VIV_TABLET_DISABLE_FLICKS 0x00010000
+
+// the gesture window messages (winuser.h). the guards keep the
+// definitions off the sdk's back when it already carries them.
+#ifndef WM_GESTURE
+#define WM_GESTURE 0x0119
+#endif
+#ifndef WM_GESTURENOTIFY
+#define WM_GESTURENOTIFY 0x011A
+#endif
+#ifndef WM_TABLET_QUERYSYSTEMGESTURESTATUS
+#define WM_TABLET_QUERYSYSTEMGESTURESTATUS 0x02C4
+#endif
+
 // vista+ regdeletekeyexw, resolved lazily (see os.c). returns 1 when the
 // key was deleted, 0 when the api is missing or the delete failed:
 // regdeletekeyw cannot reach the alternate registry view.

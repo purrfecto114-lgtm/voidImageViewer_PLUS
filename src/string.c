@@ -857,12 +857,22 @@ int string_path_long(wchar_t *wbuf,SIZE_T bufsize,const wchar_t *path)
 	SIZE_T len;
 	SIZE_T need;
 	SIZE_T i;
+	int is_extended;
+	int is_unc;
 	
 	len = (SIZE_T)string_get_length(path);
+	is_extended = ((len >= 4) && (path[0] == L'\\') && (path[1] == L'\\') && (path[2] == L'?') && (path[3] == L'\\'));
+	is_unc = ((!is_extended) && (len >= 2) && (path[0] == L'\\') && (path[1] == L'\\'));
 	
-	if (string_path_is_short(path))
+	if ((string_path_is_short(path)) || (is_extended))
 	{
 		need = safe_size_add(len,(SIZE_T)1);
+	}
+	else
+	if (is_unc)
+	{
+		// "\\?\UNC\" replaces the leading "\\": adds 6 characters plus terminator.
+		need = safe_size_add(safe_size_add(len,(SIZE_T)6),(SIZE_T)1);
 	}
 	else
 	{
@@ -875,7 +885,7 @@ int string_path_long(wchar_t *wbuf,SIZE_T bufsize,const wchar_t *path)
 		return 0;
 	}
 	
-	if (string_path_is_short(path))
+	if ((string_path_is_short(path)) || (is_extended))
 	{
 		string_copy_with_bufsize(wbuf,bufsize,path);
 	}
@@ -888,19 +898,38 @@ int string_path_long(wchar_t *wbuf,SIZE_T bufsize,const wchar_t *path)
 			return 0;
 		}
 		
-		wbuf[0] = L'\\';
-		wbuf[1] = L'\\';
-		wbuf[2] = L'?';
-		wbuf[3] = L'\\';
-		
-		for(i=0;i<len;i++)
+		if (is_unc)
 		{
-			// the prefix stops the slash translation the win32 layer
-			// would otherwise do, so it is spelled out here.
-			wbuf[4 + i] = (path[i] == L'/') ? L'\\' : path[i];
+			wbuf[0] = L'\\';
+			wbuf[1] = L'\\';
+			wbuf[2] = L'?';
+			wbuf[3] = L'\\';
+			wbuf[4] = L'U';
+			wbuf[5] = L'N';
+			wbuf[6] = L'C';
+			wbuf[7] = L'\\';
+			
+			for(i=2;i<len;i++)
+			{
+				wbuf[8 + (i - 2)] = (path[i] == L'/') ? L'\\' : path[i];
+			}
+			
+			wbuf[6 + len] = 0;
 		}
-		
-		wbuf[4 + len] = 0;
+		else
+		{
+			wbuf[0] = L'\\';
+			wbuf[1] = L'\\';
+			wbuf[2] = L'?';
+			wbuf[3] = L'\\';
+			
+			for(i=0;i<len;i++)
+			{
+				wbuf[4 + i] = (path[i] == L'/') ? L'\\' : path[i];
+			}
+			
+			wbuf[4 + len] = 0;
+		}
 	}
 	
 	return 1;

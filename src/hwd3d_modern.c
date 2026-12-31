@@ -312,8 +312,15 @@ void _viv_modern_release_image(void)
 
 void _viv_modern_shutdown(void)
 {
+	HRESULT wait_hr;
+
 	_viv_modern_release_image();
-	release_targets();
+	wait_hr = release_targets();
+	if (FAILED(wait_hr))
+	{
+		debug_printf("hwd3d_modern: queue wait failed or timed out during shutdown (0x%08X)\n",(unsigned int)wait_hr);
+	}
+	else
 	if (gpu.context)
 	{
 		ID3D11DeviceContext_ClearState(gpu.context);

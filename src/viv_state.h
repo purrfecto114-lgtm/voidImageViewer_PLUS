@@ -429,7 +429,7 @@ extern int _viv_nav_item_count;
 extern int _viv_nav_folder_neighbor;
 extern wchar_t *_viv_random;
 extern DWORD _viv_random_tot_results;
-extern BYTE _viv_is_animation_timer_event;
+extern volatile LONG _viv_is_animation_timer_event;
 extern BYTE _viv_last_is_prev;
 extern BYTE _viv_should_activate_preload_on_load;
 extern int _viv_load_render_wide;

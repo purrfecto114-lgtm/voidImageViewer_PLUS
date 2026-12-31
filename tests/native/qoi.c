@@ -69,12 +69,22 @@ int _viv_pixel_budget_refused(SIZE_T pixels, SIZE_T ceiling)
 // leaked decode buffer fails the suite instead of vanishing.
 static long mem_outstanding;
 #define mem_alloc(size) host_alloc(size)
+#define mem_try_alloc(size) host_try_alloc(size)
 #define mem_free(ptr) host_free(ptr)
 static void *host_alloc(SIZE_T size)
 {
     void *p = malloc(size);
     assert(p);
     mem_outstanding++;
+    return p;
+}
+static void *host_try_alloc(SIZE_T size)
+{
+    void *p = malloc(size);
+    if (p)
+    {
+        mem_outstanding++;
+    }
     return p;
 }
 static void host_free(void *ptr)

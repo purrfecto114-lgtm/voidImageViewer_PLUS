@@ -99,18 +99,11 @@ void _viv_reset_animation_rate(void)
 }
 VOID NTAPI _viv_timer_queue_timer_callback(PVOID param,BOOLEAN TimerOrWaitFired)
 {
-	if (!_viv_is_animation_timer_event)
+	if (InterlockedCompareExchange(&_viv_is_animation_timer_event,1,0) == 0)
 	{
-		_viv_is_animation_timer_event = 1;
-		
-		// the duty hand-back the reply queue already carries: a
-		// refused post (queue full, window going away) left the sticky
-		// flag set with no event in flight - the animation froze
-		// forever on one refusal. give the duty back so the next tick
-		// posts again.
 		if (!PostMessage(_viv_hwnd,WM_TIMER,VIV_ID_ANIMATION_TIMER,0))
 		{
-			_viv_is_animation_timer_event = 0;
+			InterlockedExchange(&_viv_is_animation_timer_event,0);
 		}
 	}
 }
@@ -561,12 +554,22 @@ int _viv_webp_info_proc(_viv_webp_t *viv_webp,DWORD frame_count,DWORD wide,DWORD
 }
 int _viv_webp_frame_proc(_viv_webp_t *viv_webp,BYTE *pixels,int delay)
 {
+	int delivered;
+
+	delivered = 0;
 	// always load first frame..
 	if ((viv_webp->frame_index) && (_VIV_LOAD_TERMINATED()))
 	{
 		return 0;
 	}
 	
+	// the callback contract: 0 aborts the decode, 1 keeps it going.
+	// a frame that could not be composited (a failed createdibsection)
+	// is skipped, not fatal - the animation machinery downstream
+	// tolerates a partial set (loaded stays below the declared count).
+	// the first frame is the exception: with no picture at all the load
+	// has to fail loudly instead of reporting an empty image as loaded.
+	//
 	// the webp frame is composited into a 24bpp top-down dib: when the
 	// frame has alpha the backdrop is painted first and the rgba pixels
 	// are blended over it, exactly like the gdi+ path does for png/gif.
@@ -753,12 +756,18 @@ int _viv_webp_frame_proc(_viv_webp_t *viv_webp,BYTE *pixels,int delay)
 				}
 			
 				viv_webp->frame_index++;
+				delivered = 1;
 			}
 			else
 			{
 				DeleteObject(hbitmap);
 			}
 		}
+	}
+	
+	if ((!delivered) && (viv_webp->frame_index == 0))
+	{
+		return 0;
 	}
 	
 	return 1;

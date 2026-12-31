@@ -106,7 +106,7 @@ int qoi_load(IStream *stream,void *user_data,int (*info_callback)(void *user_dat
 						{
 							BYTE *pixels;
 							
-							pixels = (BYTE *)mem_alloc(buffer_size);
+							pixels = (BYTE *)mem_try_alloc(buffer_size);
 							
 							if (pixels)
 							{
