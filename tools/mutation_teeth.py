@@ -296,8 +296,8 @@ MUTATIONS = [
 
     ("the touch claim drops the single finger (rc.6)",
      "src/viv_settings.c",
-     "gesture_configs[0].dwWant = 0x13;",
-     "gesture_configs[0].dwWant = 0x11;",
+     "gesture_configs[0].dwWant = _VIV_GC_PAN | _VIV_GC_PAN_SINGLE_VERT | _VIV_GC_PAN_INERTIA;",
+     "gesture_configs[0].dwWant = _VIV_GC_PAN | _VIV_GC_PAN_INERTIA;",
      ["menu"]),
 
     ("the relay ignores the directory probe (rc.6)",
@@ -806,8 +806,8 @@ MUTATIONS = [
 
     ("invalid zoom begin keeps a stale distance again",
      "src/viv_view.c",
-     "\t\t\t\t\t\t_viv_gesture_zoom_dist = 0;\r\n\t\t\t\t\t\t_viv_gesture_zoom_ratio = 1.0;",
-     "\t\t\t\t\t\t_viv_gesture_zoom_ratio = 1.0;",
+     "_viv_gesture_zoom_dist = (dist >= min_dist) ? dist : 0;",
+     "_viv_gesture_zoom_dist = dist;",
      ["native"]),
 
     ("pen double clicks use the touch action again",
