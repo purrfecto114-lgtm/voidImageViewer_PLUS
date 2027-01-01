@@ -1,4 +1,50 @@
-﻿Pre-release: Version 1.1.19-rc.4 (the touch, budget and long path round)
+﻿Stable: Version 1.1.19 (the steady index and scrollbar round)
+
+        the 1.1.19 line takes its stable. four candidates and the
+        field drove every one of them.
+
+        the recent-files menu round answered a menu that lied: the
+        recent rows all wore the newest file's name, count times
+        over, while the rows still opened the files they owned. the
+        builder hands the row its own index now, and every row draws
+        its own name again.
+
+        the queue and flip round gave the status bar's xx/xx badge a
+        live seat - the popup above it carries the whole playing set
+        with its number, its size, its viewed dot and its progress,
+        filters to the unread, cycles the sort, and rides view >
+        layout. the flip pair grew beside it: the quarter turns became
+        a full exif orientation state composed through signed
+        permutation matrices, and the landing unwinds through a 180ms
+        cubic ease-out.
+
+        the rc2 field fixes round gave the zoom strip's percent cell
+        the toolbar's own recessed capsule and carried the gdip-set
+        alpha across the gdi redraw through a saved alpha map, and the
+        settings footer shed sixteen dip per button.
+
+        the touch, budget and long path round gave one gesture constant
+        set to the canvas, the queue popup and the settings pages,
+        priced the working set on the file the loader still holds,
+        asked the big canvas allocations for a try rather than a fatal,
+        and spelled the unc form out for the long paths.
+
+        this round closes the status bar's own edges: the filename pane
+        takes a fixed share of the strip instead of the width of its own
+        text, and the index pane is measured at the folder's own total,
+        so "9 / 14" and "10 / 14" answer on the same edge and the pane
+        does not breathe as the count climbs.
+
+        the queue popup grew a scrollbar of its own: the track and the
+        thumb answer the list's real geometry, the thumb can be dragged,
+        and the popup hands the mouse capture back when it hides - the
+        scrollbar drag rides the same release the touch drag already had.
+
+        the promotion rides the build bump - 134 answers underneath the
+        stable - and the tree carries the round's code, the version
+        identity and the changelog.
+
+Pre-release: Version 1.1.19-rc.4 (the touch, budget and long path round)
 
         the round gives the tree three answers the
         field kept asking for - the touch, the
