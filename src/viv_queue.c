@@ -42,6 +42,7 @@
 #define _VIV_QUEUE_HIT_CLOSE         1
 #define _VIV_QUEUE_HIT_FILTER        2
 #define _VIV_QUEUE_HIT_SORT          3
+#define _VIV_QUEUE_HIT_SCROLLBAR     4
 
 typedef struct _viv_queue_entry_s
 {
@@ -69,6 +70,8 @@ static BYTE _viv_queue_drag_active = 0;
 static BYTE _viv_queue_drag_moved = 0;
 static int _viv_queue_drag_start_y = 0;
 static int _viv_queue_drag_last_y = 0;
+static BYTE _viv_queue_sb_drag = 0;
+static int _viv_queue_sb_grab_offset = 0;
 static int _viv_queue_hover_index = -1;
 static int _viv_queue_hover_ctl = _VIV_QUEUE_HIT_NONE;
 static int _viv_queue_tracking_mouse = 0;
@@ -647,6 +650,95 @@ static void _viv_queue_fill_round_rect(HDC hdc,const RECT *r,int radius,COLORREF
 	DeleteObject(pen);
 }
 
+static int _viv_queue_get_scrollbar_rects(const RECT *client,RECT *track_rc,RECT *thumb_rc,RECT *hit_rc)
+{
+	int max_scroll;
+	int header_h;
+	int row_h;
+	int w;
+	int h;
+	int view_h;
+	int total_h;
+	int sb_w;
+	int track_pad;
+	int track_h;
+	int thumb_h;
+	int thumb_y;
+	int hit_w;
+
+	if (!client) return 0;
+	max_scroll = _viv_queue_max_scroll();
+	if (max_scroll <= 0) return 0;
+
+	header_h = _viv_queue_scale(_VIV_QUEUE_HEADER_HIGH);
+	row_h = _viv_queue_scale(_VIV_QUEUE_ROW_HIGH);
+	w = client->right - client->left;
+	h = client->bottom - client->top;
+	view_h = h - header_h - _viv_queue_scale(4);
+	total_h = _viv_queue_view_count * row_h;
+	sb_w = _viv_queue_scale(_VIV_QUEUE_SCROLLBAR_WIDE);
+	track_pad = _viv_queue_scale(4);
+	track_h = view_h - track_pad * 2;
+	if (track_h <= 0 || total_h <= 0 || view_h <= 0) return 0;
+
+	thumb_h = (int)(((LONGLONG)track_h * view_h) / total_h);
+	if (thumb_h < _viv_queue_scale(24)) thumb_h = _viv_queue_scale(24);
+	if (thumb_h > track_h) thumb_h = track_h;
+	thumb_y = header_h + track_pad + (int)(((LONGLONG)(track_h - thumb_h) * _viv_queue_scroll_y) / max_scroll);
+
+	if (track_rc)
+	{
+		track_rc->right = client->right - _viv_queue_scale(4);
+		track_rc->left = track_rc->right - sb_w;
+		track_rc->top = client->top + header_h + track_pad;
+		track_rc->bottom = track_rc->top + track_h;
+	}
+	if (thumb_rc)
+	{
+		thumb_rc->right = client->right - _viv_queue_scale(4);
+		thumb_rc->left = thumb_rc->right - sb_w;
+		thumb_rc->top = client->top + thumb_y;
+		thumb_rc->bottom = thumb_rc->top + thumb_h;
+	}
+	if (hit_rc)
+	{
+		hit_w = _viv_queue_scale(16);
+		if (hit_w < sb_w + _viv_queue_scale(6)) hit_w = sb_w + _viv_queue_scale(6);
+		if (hit_w > w) hit_w = w;
+		hit_rc->right = client->right;
+		hit_rc->left = client->right - hit_w;
+		hit_rc->top = client->top + header_h + track_pad;
+		hit_rc->bottom = hit_rc->top + track_h;
+	}
+	return 1;
+}
+
+static int _viv_queue_set_scroll_from_thumb_top(int thumb_top,const RECT *track_rc,const RECT *thumb_rc)
+{
+	int track_h;
+	int thumb_h;
+	int range;
+	int max_scroll;
+	int rel;
+	int new_scroll;
+
+	track_h = track_rc->bottom - track_rc->top;
+	thumb_h = thumb_rc->bottom - thumb_rc->top;
+	range = track_h - thumb_h;
+	max_scroll = _viv_queue_max_scroll();
+	if (range <= 0 || max_scroll <= 0) return 0;
+
+	rel = thumb_top - track_rc->top;
+	if (rel < 0) rel = 0;
+	if (rel > range) rel = range;
+	new_scroll = (int)(((LONGLONG)rel * max_scroll + (range / 2)) / range);
+	if (new_scroll < 0) new_scroll = 0;
+	if (new_scroll > max_scroll) new_scroll = max_scroll;
+	if (new_scroll == _viv_queue_scroll_y) return 0;
+	_viv_queue_scroll_y = new_scroll;
+	return 1;
+}
+
 static void _viv_queue_paint(HWND hwnd,HDC hdc_screen)
 {
 	RECT client;
@@ -905,22 +997,15 @@ static void _viv_queue_paint(HWND hwnd,HDC hdc_screen)
 	max_scroll = _viv_queue_max_scroll();
 	if (max_scroll > 0)
 	{
-		int view_h = h - header_h - _viv_queue_scale(4);
-		int total_h = _viv_queue_view_count * row_h;
-		int sb_w = _viv_queue_scale(_VIV_QUEUE_SCROLLBAR_WIDE);
-		int track_pad = _viv_queue_scale(4);
-		int track_h = view_h - track_pad * 2;
-		int thumb_h = (track_h * view_h) / total_h;
-		int thumb_y;
 		RECT sb;
-		if (thumb_h < _viv_queue_scale(24)) thumb_h = _viv_queue_scale(24);
-		if (thumb_h > track_h) thumb_h = track_h;
-		thumb_y = header_h + track_pad + ((track_h - thumb_h) * _viv_queue_scroll_y) / max_scroll;
-		sb.right = w - _viv_queue_scale(4);
-		sb.left = sb.right - sb_w;
-		sb.top = thumb_y;
-		sb.bottom = thumb_y + thumb_h;
-		_viv_queue_fill_round_rect(hdc,&sb,sb_w / 2,viv_theme_color(VIV_TK_CHROME_LINE));
+		int sb_w;
+		COLORREF sb_col;
+		if (_viv_queue_get_scrollbar_rects(&client,0,&sb,0))
+		{
+			sb_w = sb.right - sb.left;
+			sb_col = (_viv_queue_sb_drag || _viv_queue_hover_ctl == _VIV_QUEUE_HIT_SCROLLBAR) ? text2_col : viv_theme_color(VIV_TK_CHROME_LINE);
+			_viv_queue_fill_round_rect(hdc,&sb,sb_w / 2,sb_col);
+		}
 	}
 
 	RestoreDC(hdc,-1);
@@ -934,11 +1019,12 @@ static void _viv_queue_paint(HWND hwnd,HDC hdc_screen)
 
 static void _viv_queue_touch_reset(void)
 {
-	if (_viv_queue_drag_active)
+	if (_viv_queue_drag_active || _viv_queue_sb_drag)
 	{
 		// the drag owns the mouse capture: the popup can hide (or lose
 		// the foreground) in the middle of it, and a hidden popup that
-		// still holds the capture swallows the next mouse-up.
+		// still holds the capture swallows the next mouse-up. the scrollbar
+		// thumb drag takes the capture too, so it rides the same release.
 		ReleaseCapture();
 	}
 
@@ -946,6 +1032,8 @@ static void _viv_queue_touch_reset(void)
 	_viv_queue_touch_have = 0;
 	_viv_queue_drag_active = 0;
 	_viv_queue_drag_moved = 0;
+	_viv_queue_sb_drag = 0;
+	_viv_queue_sb_grab_offset = 0;
 }
 
 static int _viv_queue_on_gesture(HWND hwnd,void *gesture_info_handle)
@@ -1123,6 +1211,23 @@ static LRESULT CALLBACK _viv_queue_wndproc(HWND hwnd,UINT msg,WPARAM wParam,LPAR
 			int new_ctl = _VIV_QUEUE_HIT_NONE;
 			int new_hover = -1;
 
+			if (_viv_queue_sb_drag)
+			{
+				int cur_y;
+				RECT track_rc;
+				RECT thumb_rc;
+				cur_y = (short)HIWORD(lParam);
+				GetClientRect(hwnd,&client);
+				if (_viv_queue_get_scrollbar_rects(&client,&track_rc,&thumb_rc,0))
+				{
+					if (_viv_queue_set_scroll_from_thumb_top(cur_y - _viv_queue_sb_grab_offset,&track_rc,&thumb_rc))
+					{
+						InvalidateRect(hwnd,0,FALSE);
+					}
+				}
+				return 0;
+			}
+
 			if (_viv_queue_drag_active)
 			{
 				int cur_y;
@@ -1191,7 +1296,11 @@ static LRESULT CALLBACK _viv_queue_wndproc(HWND hwnd,UINT msg,WPARAM wParam,LPAR
 				}
 			}
 
-			if (new_ctl == _VIV_QUEUE_HIT_NONE && pt.y >= header_h)
+			if (new_ctl == _VIV_QUEUE_HIT_NONE && _viv_queue_get_scrollbar_rects(&client,0,0,&r) && PtInRect(&r,pt))
+			{
+				new_ctl = _VIV_QUEUE_HIT_SCROLLBAR;
+			}
+			else if (new_ctl == _VIV_QUEUE_HIT_NONE && pt.y >= header_h)
 			{
 				int vi = (pt.y - header_h + _viv_queue_scroll_y) / row_h;
 				if (vi >= 0 && vi < _viv_queue_view_count)
@@ -1264,6 +1373,30 @@ static LRESULT CALLBACK _viv_queue_wndproc(HWND hwnd,UINT msg,WPARAM wParam,LPAR
 				return 0;
 			}
 
+			if (_viv_queue_get_scrollbar_rects(&client,&r,0,0))
+			{
+				RECT thumb_rc;
+				RECT hit_rc;
+				if (_viv_queue_get_scrollbar_rects(&client,&r,&thumb_rc,&hit_rc) && PtInRect(&hit_rc,pt))
+				{
+					if (pt.y >= thumb_rc.top && pt.y < thumb_rc.bottom)
+					{
+						_viv_queue_sb_grab_offset = pt.y - thumb_rc.top;
+					}
+					else
+					{
+						_viv_queue_sb_grab_offset = (thumb_rc.bottom - thumb_rc.top) / 2;
+						_viv_queue_set_scroll_from_thumb_top(pt.y - _viv_queue_sb_grab_offset,&r,&thumb_rc);
+					}
+					_viv_queue_sb_drag = 1;
+					_viv_queue_hover_ctl = _VIV_QUEUE_HIT_SCROLLBAR;
+					_viv_queue_hover_index = -1;
+					SetCapture(hwnd);
+					InvalidateRect(hwnd,0,FALSE);
+					return 0;
+				}
+			}
+
 			if (pt.y >= header_h)
 			{
 				if (_viv_queue_max_scroll() > 0)
@@ -1293,6 +1426,14 @@ static LRESULT CALLBACK _viv_queue_wndproc(HWND hwnd,UINT msg,WPARAM wParam,LPAR
 
 		case WM_LBUTTONUP:
 		{
+			if (_viv_queue_sb_drag)
+			{
+				_viv_queue_sb_drag = 0;
+				_viv_queue_sb_grab_offset = 0;
+				ReleaseCapture();
+				InvalidateRect(hwnd,0,FALSE);
+				return 0;
+			}
 			if (_viv_queue_drag_active)
 			{
 				int moved = _viv_queue_drag_moved;
@@ -1328,11 +1469,18 @@ static LRESULT CALLBACK _viv_queue_wndproc(HWND hwnd,UINT msg,WPARAM wParam,LPAR
 		}
 
 		case WM_CAPTURECHANGED:
+			_viv_queue_sb_drag = 0;
+			_viv_queue_sb_grab_offset = 0;
 			_viv_queue_drag_active = 0;
 			_viv_queue_drag_moved = 0;
 			break;
 
 		case WM_SETCURSOR:
+			if (_viv_queue_hover_ctl == _VIV_QUEUE_HIT_SCROLLBAR || _viv_queue_sb_drag)
+			{
+				SetCursor(LoadCursor(0,IDC_ARROW));
+				return TRUE;
+			}
 			if (_viv_queue_hover_ctl != _VIV_QUEUE_HIT_NONE || _viv_queue_hover_index >= 0)
 			{
 				SetCursor(LoadCursor(0,IDC_HAND));

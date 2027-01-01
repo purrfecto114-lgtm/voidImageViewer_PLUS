@@ -1982,6 +1982,8 @@ void _viv_status_update(void)
 		int frame_wide;
 		int preload_wide;
 		int minwide;
+		int index_total = 0;
+		int min_file = 0;
 		int message_wide = 0;
 		int borders[3] = {0,0,0};
 		const wchar_t *text;
@@ -1991,15 +1993,22 @@ void _viv_status_update(void)
 		SendMessage(_viv_status_hwnd,SB_GETBORDERS,0,(LPARAM)borders);
 		
 		*index_buf = 0;
+		index_total = 0;
 		{
 			int q_pos = 0, q_total = 0;
 			if (_viv_queue_get_position(&q_pos,&q_total) && q_total > 0)
+			{
+				index_total = q_total;
 				string_printf(index_buf,localization_get_string(LOCALIZATION_ID_STATUS_BAR_POSITION_FORMAT),q_pos,q_total);
+			}
 			else
 			{
 				nav_index = _viv_status_nav_index();
 				if (nav_index > 0)
+				{
+					index_total = _viv_playlist_count;
 					string_printf(index_buf,localization_get_string(LOCALIZATION_ID_STATUS_BAR_POSITION_FORMAT),nav_index,_viv_playlist_count);
+				}
 			}
 		}
 
@@ -2196,14 +2205,23 @@ void _viv_status_update(void)
 				
 				if (*index_buf)
 				{
+					wchar_t index_reserve[STRING_SIZE];
+					const wchar_t *index_measure;
 					// the slack over the exact fit: the draw rect insets VIV_UI_PAD
 					// a side, so a pane sized to its extent alone gives the text
 					// zero room. the width rides the draw's own layout now (see
 					// _viv_status_text_wide): gettextextentpoint32 sat a few
 					// pixels under it and the two-dip slack never covered the
 					// gap ("1 / 3" painted as "1 ..." through rc.6, the slack
-					// already in place).
-					index_wide = _viv_status_text_wide(hdc,index_buf) + VIV_UI_SCALE(VIV_UI_PAD * 2 + VIV_UI_STATUS_SLACK + VIV_UI_STATUS_PANE_RESERVE,os_logical_wide,96);
+					// already in place). measure at the folder total ceiling so
+					// switching 9 / 14 -> 10 / 14 keeps the pane edge steady.
+					index_measure = index_buf;
+					if (index_total > 0)
+					{
+						string_printf(index_reserve,localization_get_string(LOCALIZATION_ID_STATUS_BAR_POSITION_FORMAT),index_total,index_total);
+						index_measure = index_reserve;
+					}
+					index_wide = _viv_status_text_wide(hdc,index_measure) + VIV_UI_SCALE(VIV_UI_PAD * 2 + VIV_UI_STATUS_SLACK + VIV_UI_STATUS_PANE_RESERVE,os_logical_wide,96);
 				}
 
 				{
@@ -2259,14 +2277,8 @@ void _viv_status_update(void)
 					}
 				}
 
-				if (*filename)
-				{
-					SelectObject(hdc,_viv_ui_font(VIV_UI_FONT_STATUS));
-					size.cx = 0;
-					GetTextExtentPoint32W(hdc,filename,(int)string_get_length(filename),&size);
-					file_wide = _viv_status_info_width() + size.cx + VIV_UI_SCALE(VIV_UI_PAD * 2,os_logical_wide,96)
-						+ borders[0] + borders[2];
-				}
+				/* filename pane width is allocated proportionally below so the
+				 * adjacent xx / xx index pane stays anchored across image changes. */
 
 				SelectObject(hdc,last_font);
 			}
@@ -2276,6 +2288,22 @@ void _viv_status_update(void)
 		
 		if (!_viv_is_fullscreen && !IsZoomed(_viv_hwnd))
 			dimension_wide += os_GetSystemMetricsForDpi(SM_CXVSCROLL,os_logical_wide) + borders[0];
+
+		if (*filename)
+		{
+			int avail_wide;
+			int slot_wide;
+			int max_file;
+			avail_wide = rect.right - rect.left;
+			if (avail_wide < 0) avail_wide = 0;
+			min_file = _viv_status_info_width() + VIV_UI_SCALE(44,os_logical_wide,96);
+			slot_wide = avail_wide / 3;
+			max_file = avail_wide - index_wide - preload_wide - message_wide - frame_wide - dimension_wide;
+			if (slot_wide > max_file) slot_wide = max_file;
+			if (slot_wide < min_file) slot_wide = min_file;
+			if (slot_wide > avail_wide) slot_wide = avail_wide;
+			file_wide = slot_wide;
+		}
 		
 		widths[_VIV_STATUS_FILE] = file_wide;
 		widths[_VIV_STATUS_INDEX] = index_wide;
